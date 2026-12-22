@@ -252,8 +252,24 @@ export default function CartDrawer({
                         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                           {item.customBabyName && (
                             <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md font-bold">
-                              تخصيص: <strong className="text-brand-700">"{item.customBabyName}"</strong>
+                              تطريز: <strong className="text-brand-700">"{item.customBabyName}"</strong>
                               {item.nameLanguage && ` (${item.nameLanguage === 'en' ? 'EN' : 'عربي'})`}
+                            </span>
+                          )}
+
+                          {Array.isArray(item.selectedAddons) && item.selectedAddons.map((addon, aIdx) => (
+                            <span
+                              key={addon.id || aIdx}
+                              className="pinner-addons-summary text-[10px] px-2 py-0.5 rounded-md font-bold"
+                            >
+                              + {addon.name}{Number(addon.price) > 0 ? ` (+${addon.price} ر.ي)` : ''}
+                            </span>
+                          ))}
+
+                          {item.isGift && item.giftDetails && (
+                            <span className="pinner-addons-summary text-[10px] px-2 py-0.5 rounded-md font-extrabold">
+                              🎁 هدية إلى: {item.giftDetails.recipientName}
+                              {Number(item.giftDetails.giftPrice) > 0 ? ` (+${item.giftDetails.giftPrice} ر.ي)` : ''}
                             </span>
                           )}
 
@@ -374,7 +390,7 @@ export default function CartDrawer({
                       <div className="relative flex-1">
                         <input
                           type="text"
-                          placeholder="كود الخصم (جرب GOLD20)"
+                          placeholder="كود الخصم (جرب FIRST10)"
                           value={couponCode}
                           onChange={(e) => {
                             setCouponCode(e.target.value);
@@ -417,7 +433,7 @@ export default function CartDrawer({
                   <span>الشحن والتوصيل:</span>
                   <span className="font-bold text-slate-800">
                     {shippingPendingApproval ? (
-                      <span className="text-amber-700 font-bold">عند الاستلام</span>
+                      <span className="text-amber-700 font-bold">يُحدد بعد موافقة الإدارة</span>
                     ) : shippingCost === 0 ? (
                       <span className="text-emerald-600 font-bold">مجاني</span>
                     ) : (

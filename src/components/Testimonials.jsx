@@ -275,17 +275,16 @@ export default function Testimonials({
     if (!prodName) return true;
     const lower = prodName.toLowerCase();
     if (
-      lower === 'متجر الحبيشي لماركات الأحذية' ||
       lower === 'الحبيشي لماركات الأحذية' ||
-      lower === 'متجر الحبيشي' ||
-      lower === 'الحبيشي' ||
+      lower === 'متجر الملاك' ||
+      lower === 'الحبيشي لماركات الأحذية' ||
       lower === 'خدمة العملاء' ||
       lower === 'خدمة العملاء والشحن' ||
       lower === 'المتجر'
     ) {
       return true;
     }
-    if (!rev.productId && (lower.includes('متجر') || lower.includes('الحبيشي'))) {
+    if (!rev.productId && (lower.includes('متجر') || lower.includes('الملاك'))) {
       return true;
     }
     return false;
@@ -329,7 +328,7 @@ export default function Testimonials({
       setIsSubmitting(true);
       const payload = {
         productId: null,
-        productName: productName.trim() || 'متجر الحبيشي لماركات الأحذية',
+        productName: productName.trim() || 'الحبيشي لماركات الأحذية',
         customerName: reviewerName.trim(),
         customerEmail: reviewerEmail.trim(),
         rating: Number(newRating) || 5,
@@ -364,11 +363,11 @@ export default function Testimonials({
           <div className="w-16 h-1 bg-brand-600 rounded-full mx-auto" />
           {(storeSettings?.testimonialsSubtitle !== undefined
             ? String(storeSettings.testimonialsSubtitle).trim()
-            : 'أكثر من 2500+ عميل يثقون بجودة وأصالة منتجات الحبيشي لماركات الأحذية') && (
+            : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الحبيشي لماركات الأحذية') && (
             <p className="text-xs sm:text-sm text-slate-600 font-semibold pt-1">
               {storeSettings?.testimonialsSubtitle !== undefined
                 ? storeSettings.testimonialsSubtitle
-                : 'أكثر من 2500+ عميل يثقون بجودة وأصالة منتجات الحبيشي لماركات الأحذية'}
+                : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الحبيشي لماركات الأحذية'}
             </p>
           )}
 
@@ -381,7 +380,7 @@ export default function Testimonials({
                 setErrorMessage('');
                 setIsModalOpen(true);
               }}
-              className="reviews-add-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B45309] hover:bg-[#92400E] text-white text-xs font-black shadow-md shadow-amber-200 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              className="reviews-add-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B45309] hover:bg-[#d06b82] text-white text-xs font-black shadow-md shadow-amber-200 transition-all hover:scale-105 active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>أضف تقييمك وتجربتك للمتجر ⭐</span>
@@ -447,7 +446,7 @@ export default function Testimonials({
                             pauseAutoScroll(8000);
                             setSelectedReviewModal(rev);
                           }}
-                          className="review-link text-[11px] font-bold text-[#B45309] hover:text-[#78350F] transition-colors inline-flex items-center gap-1 cursor-pointer hover:underline"
+                          className="review-link text-[11px] font-bold text-[#B45309] hover:text-[#8F2338] transition-colors inline-flex items-center gap-1 cursor-pointer hover:underline"
                         >
                           قراءة المزيد...
                         </button>
@@ -461,7 +460,7 @@ export default function Testimonials({
                       <button
                         type="button"
                         onClick={() => handleProductClick(rev)}
-                        className="review-link group inline-flex items-center gap-1.5 text-[#78350F] hover:text-[#92400E] font-bold transition-all cursor-pointer text-right max-w-full"
+                        className="review-link group inline-flex items-center gap-1.5 text-[#8F2338] hover:text-[#b4324d] font-bold transition-all cursor-pointer text-right max-w-full"
                         title={`عرض تفاصيل ${rev.product}`}
                       >
                         <span className="truncate group-hover:underline">{rev.product}</span>
@@ -495,7 +494,7 @@ export default function Testimonials({
                 <MessageSquare className="w-5 h-5" />
               </div>
               <h3 className="text-base sm:text-lg font-black text-slate-900 pt-2">
-                شاركنا رأيك وتجربتك في متجر الحبيشي لماركات الأحذية
+                شاركنا رأيك وتجربتك في الحبيشي لماركات الأحذية
               </h3>
               <p className="text-xs text-slate-500">
                 رأيك يهمنا ويسهم في تطوير منتجاتنا وخدمتنا لجميع الأمهات والعائلات
@@ -568,7 +567,7 @@ export default function Testimonials({
                     required
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
-                    placeholder="مثال: معاذ الحميري"
+                    placeholder="مثال: أم نورة"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500 font-medium"
                   />
                 </div>
@@ -582,7 +581,7 @@ export default function Testimonials({
                     type="text"
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
-                    placeholder="مثال: جزمة أوكسفورد أو تجربة التسوق عامة"
+                    placeholder="مثال: طقم استقبال روز بيبي أو تجربة التسوق عامة"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500 font-medium"
                   />
                 </div>
@@ -597,7 +596,7 @@ export default function Testimonials({
                     required
                     value={reviewerComment}
                     onChange={(e) => setReviewerComment(e.target.value)}
-                    placeholder="اكتب رأيك بكل صراحة في جودة الجلد والخامة، راحة المقاس، وسرعة التوصيل..."
+                    placeholder="اكتبي رأيك بكل صراحة في جودة القماش، سرعة التوصيل، التعامل..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500 font-medium leading-relaxed"
                   />
                 </div>
@@ -606,7 +605,7 @@ export default function Testimonials({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full py-3 rounded-xl bg-[#B45309] hover:bg-[#92400E] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200 transition-all hover:scale-[1.01] active:scale-98 disabled:opacity-50 cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-[#B45309] hover:bg-[#d06b82] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200 transition-all hover:scale-[1.01] active:scale-98 disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting ? (
                       <span>جاري الإرسال...</span>
@@ -681,7 +680,7 @@ export default function Testimonials({
                     handleProductClick(selectedReviewModal);
                     setSelectedReviewModal(null);
                   }}
-                  className="review-link group inline-flex items-center gap-2 text-xs font-bold text-[#78350F] hover:text-[#92400E] transition-all cursor-pointer"
+                  className="review-link group inline-flex items-center gap-2 text-xs font-bold text-[#8F2338] hover:text-[#b4324d] transition-all cursor-pointer"
                   title={`عرض تفاصيل ${selectedReviewModal.product}`}
                 >
                   <span>عرض منتج: {selectedReviewModal.product}</span>

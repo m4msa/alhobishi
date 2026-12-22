@@ -17,6 +17,8 @@ import {
   buildProductMediaItems, 
   normalizeProductColors, 
   normalizeProductSizes,
+  normalizeProductAddons,
+  calculateAddonsTotal,
   DEFAULT_SIZES, 
   THREAD_COLORS, 
   handleImageError, 
@@ -24,21 +26,20 @@ import {
 } from '../utils/catalogUtils';
 import { useProductMediaGallery } from '../hooks/useProductMediaGallery';
 import CustomEmbroideryForm from './CustomEmbroideryForm';
+import ProductAddonsSelector from './ProductAddonsSelector';
 
 /**
  * ProductQuickView Modal provides a comprehensive product preview modal
  * featuring interactive media gallery (video/zoom lens), customization controls
  * for embroidery/sizing/colors, and fast cart addition.
  */
-function ProductQuickView({ 
+function ProductQuickViewContent({ 
   product, 
-  isOpen = false, 
   onClose, 
   onAddToCart, 
   isFavorite = false, 
   onToggleFavorite 
 }) {
-  if (!isOpen || !product) return null;
 
   // 1. Build unified media items
   const mediaItems = useMemo(() => buildProductMediaItems(product), [product]);
@@ -73,12 +74,17 @@ function ProductQuickView({
     const normalized = normalizeProductColors(product.availableColors);
     return normalized.length > 0 
       ? normalized 
-      : normalizeProductColors(['أسود ملكي', 'بني جملي', 'أبيض ناصع', 'ذهبي ملكي']);
+      : normalizeProductColors(['وردي هادئ', 'أزرق سماوي', 'أبيض قطني', 'بيج كريمي']);
   }, [product.availableColors]);
+
+  const addons = useMemo(() => {
+    return normalizeProductAddons(product.addonOptions);
+  }, [product.addonOptions]);
 
   // 4. Form states
   const [selectedSize, setSelectedSize] = useState(sizes[0]?.name || '');
   const [selectedColor, setSelectedColor] = useState(colors[0]?.name || '');
+  const [selectedAddons, setSelectedAddons] = useState([]);
   const [customBabyName, setCustomBabyName] = useState('');
   const [nameLanguage, setNameLanguage] = useState('ar');
   const [threadColor, setThreadColor] = useState(THREAD_COLORS[0]);
@@ -112,15 +118,27 @@ function ProductQuickView({
     if (!sizeObj) return;
     const sName = typeof sizeObj === 'string' ? sizeObj : sizeObj.name;
     setSelectedSize(sName);
-    if (typeof sizeObj === 'object' && (sizeObj.imageUrl || typeof sizeObj.imageIndex === 'number')) {
+
+    let linkedColorObj = null;
+    if (typeof sizeObj === 'object' && sizeObj.linkedColorName) {
+      linkedColorObj = colors.find((c) => c.name === sizeObj.linkedColorName) || null;
+      setSelectedColor(linkedColorObj ? linkedColorObj.name : sizeObj.linkedColorName);
+    }
+
+    const imgIndex = typeof sizeObj === 'object' && typeof sizeObj.imageIndex === 'number'
+      ? sizeObj.imageIndex
+      : (typeof linkedColorObj?.imageIndex === 'number' ? linkedColorObj.imageIndex : null);
+    const imgUrl = (typeof sizeObj === 'object' && sizeObj.imageUrl) || linkedColorObj?.imageUrl || null;
+
+    if (imgUrl || typeof imgIndex === 'number') {
       let targetIdx = -1;
-      if (typeof sizeObj.imageIndex === 'number' && sizeObj.imageIndex >= 0) {
-        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.originalIndex === sizeObj.imageIndex);
-        if (targetIdx === -1 && sizeObj.imageIndex < mediaItems.length) {
-          targetIdx = sizeObj.imageIndex;
+      if (typeof imgIndex === 'number' && imgIndex >= 0) {
+        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.originalIndex === imgIndex);
+        if (targetIdx === -1 && imgIndex < mediaItems.length) {
+          targetIdx = imgIndex;
         }
-      } else if (sizeObj.imageUrl) {
-        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.url === sizeObj.imageUrl);
+      } else if (imgUrl) {
+        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.url === imgUrl);
       }
       if (targetIdx !== -1) {
         handleSelectMedia(targetIdx);
@@ -132,6 +150,7 @@ function ProductQuickView({
   useEffect(() => {
     setSelectedSize(sizes[0]?.name || '');
     setSelectedColor(colors[0]?.name || '');
+    setSelectedAddons([]);
     setCustomBabyName('');
     setNameLanguage('ar');
     setThreadColor(THREAD_COLORS[0]);
@@ -141,6 +160,10 @@ function ProductQuickView({
     setQuantity(1);
     setAdded(false);
   }, [product.id, sizes, colors]);
+
+  const basePrice = Math.max(0, Number(product.price) || 0);
+  const addonsTotal = useMemo(() => calculateAddonsTotal(selectedAddons), [selectedAddons]);
+  const effectiveUnitPrice = Math.round((basePrice + addonsTotal) * 100) / 100;
 
   // Escape key handler & background body scroll lock
   useEffect(() => {
@@ -171,6 +194,10 @@ function ProductQuickView({
 
     const customizedData = {
       ...product,
+      basePrice,
+      price: effectiveUnitPrice,
+      addonsTotal,
+      selectedAddons: selectedAddons.length > 0 ? selectedAddons : undefined,
       image: primaryImg,
       selectedSize,
       selectedColor,
@@ -403,18 +430,25 @@ function ProductQuickView({
                     {product.name}
                   </h3>
 
-                  <div className="flex items-baseline gap-2.5 pt-0.5">
-                    <span className="text-2xl sm:text-3xl font-black text-[#B45309]">
-                      {product.price} <span className="text-sm font-bold text-slate-700">ر.ي</span>
-                    </span>
-                    {product.originalPrice && (
-                      <span className="price-old text-sm text-slate-400 line-through">
-                        {product.originalPrice} ر.ي
+                  <div className="flex flex-col gap-1 pt-0.5">
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="pinner-price text-2xl sm:text-3xl font-black text-[#B45309]">
+                        {effectiveUnitPrice} <span className="text-sm font-bold text-slate-700">ر.ي</span>
+                      </span>
+                      {product.originalPrice && (
+                        <span className="price-old text-sm text-slate-400 line-through">
+                          {Math.round((Number(product.originalPrice) + addonsTotal) * 100) / 100} ر.ي
+                        </span>
+                      )}
+                      <span className="pinner-tax-badge text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                        شامل ضريبة القيمة المضافة
+                      </span>
+                    </div>
+                    {addonsTotal > 0 && (
+                      <span className="text-[11px] font-bold text-slate-500">
+                        الأساسي: {basePrice} ر.ي + الإضافات: +{addonsTotal} ر.ي
                       </span>
                     )}
-                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      شامل ضريبة القيمة المضافة
-                    </span>
                   </div>
 
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
@@ -475,6 +509,7 @@ function ProductQuickView({
                                 key={s.id || s.name}
                                 type="button"
                                 onClick={() => handleSelectSizeOption(s)}
+                                title={s.linkedColorName ? `مرتبط باللون: ${s.linkedColorName}` : s.name}
                                 className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                                   isSelected
                                     ? 'bg-slate-900 text-white border-slate-900 shadow-xs scale-105'
@@ -482,10 +517,15 @@ function ProductQuickView({
                                 }`}
                               >
                                 <span 
-                                  className="w-2.5 h-2.5 rounded-full inline-block border border-white/20 shrink-0" 
-                                  style={{ backgroundColor: s.hex || '#6366F1' }}
+                                  className={`w-2.5 h-2.5 rounded-full inline-block border border-black/15 shrink-0 ${!s.hex && s.linkedColorBg ? s.linkedColorBg : ''}`}
+                                  style={{ backgroundColor: s.hex || (!s.linkedColorBg ? '#6366F1' : undefined) }}
                                 />
                                 <span>{s.name}</span>
+                                {s.linkedColorName && (
+                                  <span className={`text-[9px] font-medium ${isSelected ? 'opacity-85' : 'text-slate-400'}`}>
+                                    ({s.linkedColorName})
+                                  </span>
+                                )}
                               </button>
                             );
                           }
@@ -599,6 +639,16 @@ function ProductQuickView({
                       </div>
                     </div>
                   )}
+
+                  {/* Unlimited Theme-Aware Product Add-on Checkboxes */}
+                  {addons.length > 0 && (
+                    <ProductAddonsSelector
+                      addons={addons}
+                      selectedAddons={selectedAddons}
+                      onToggleAddon={setSelectedAddons}
+                      compact={true}
+                    />
+                  )}
                 </div>
 
                 {/* Quantity & Add to Cart Action */}
@@ -635,7 +685,7 @@ function ProductQuickView({
                         ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
                         : added
                           ? 'pinner-added-btn bg-emerald-600 text-white shadow-emerald-200 cursor-pointer'
-                          : 'pinner-add-cart-btn bg-[#B45309] hover:bg-[#92400E] text-white shadow-amber-200 cursor-pointer'
+                          : 'pinner-add-cart-btn bg-[#B45309] hover:bg-[#d46b82] text-white shadow-amber-200 cursor-pointer'
                     }`}
                   >
                     {product.inStock === false ? (
@@ -648,7 +698,7 @@ function ProductQuickView({
                     ) : (
                       <>
                         <ShoppingBag className="w-4 h-4 stroke-[2]" />
-                        <span>إضافة للسلة ({product.price * quantity} ر.ي)</span>
+                        <span>إضافة للسلة ({Math.round(effectiveUnitPrice * quantity * 100) / 100} ر.ي)</span>
                       </>
                     )}
                   </button>
@@ -663,7 +713,7 @@ function ProductQuickView({
                   </div>
                   <div className="flex flex-col items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>خامات وجلود أصلية 100%</span>
+                    <span>قطن تركي أصلي 100%</span>
                   </div>
                   <div className="flex flex-col items-center gap-1">
                     <RefreshCw className="w-4 h-4 text-sky-600" />
@@ -680,6 +730,11 @@ function ProductQuickView({
       </div>
     </>
   );
+}
+
+function ProductQuickView(props) {
+  if (!props.isOpen || !props.product) return null;
+  return <ProductQuickViewContent {...props} />;
 }
 
 export default memo(ProductQuickView);

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy, Sus
 import Header from './components/Header';
 import SideDrawer from './components/SideDrawer';
 import HeroCarousel from './components/HeroCarousel';
+import { DEFAULT_HERO_SLIDES, DEFAULT_MID_BANNER } from './data/defaultBanners';
 import CategoryVisualGrid from './components/CategoryVisualGrid';
 import CategoriesView from './components/CategoriesView';
 import CartView from './components/CartView';
@@ -19,6 +20,8 @@ import Footer from './components/Footer';
 import QuickNavSubHeader from './components/QuickNavSubHeader';
 import SplashTransition from './components/SplashTransition';
 import { initialProducts, initialCategories } from './data/mockProducts';
+import { ensureLocalStoreImage, getSelectedAddonsKey } from './utils/catalogUtils';
+import { EMPTY_ORDER_GIFT } from './components/OrderGiftSection';
 import { Sparkles, CheckCircle2, Heart, MessageCircle, ArrowLeft, Search, X } from 'lucide-react';
 import {
   EMPTY_PERMISSIONS,
@@ -77,13 +80,21 @@ export default function App() {
     }
   };
 
-  // Load initial data from localStorage
+  // Load initial data from localStorage (Al-Hubaishi Shoes Brands)
   const [products, setProducts] = useState(() => {
     const saved = localStorage.getItem('hubaishi_products_v1');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length >= initialProducts.length) return parsed;
+        if (Array.isArray(parsed) && parsed.length >= initialProducts.length) {
+          return parsed.map((p) => ({
+            ...p,
+            image: ensureLocalStoreImage(p.image, '/images/banners/real-hero-mens.jpg'),
+            images: Array.isArray(p.images)
+              ? p.images.map((im) => ensureLocalStoreImage(im, '/images/banners/real-hero-mens.jpg'))
+              : [ensureLocalStoreImage(p.image, '/images/banners/real-hero-mens.jpg')]
+          }));
+        }
       } catch (e) {
         // fallback to initialProducts
       }
@@ -99,11 +110,14 @@ export default function App() {
         if (Array.isArray(parsed) && parsed.length >= 6) {
           return parsed.map((c) => {
             const init = initialCategories.find((i) => i.id === c.id);
+            const fallbackCard = init?.cardImage || init?.image || '/images/banners/real-hero-mens.jpg';
             return {
               ...init,
               ...c,
               storyName: c.storyName || init?.storyName || c.name,
-              image: c.image || init?.image,
+              image: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+              cardImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+              bannerImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
               subtitle: c.subtitle || init?.subtitle
             };
           });
@@ -265,10 +279,31 @@ export default function App() {
         }
 
         if (pRes.status === 'fulfilled' && Array.isArray(pRes.value) && pRes.value.length > 0) {
-          setProducts(pRes.value);
+          setProducts(
+            pRes.value.map((p) => ({
+              ...p,
+              image: ensureLocalStoreImage(p.image, '/images/banners/real-hero-mens.jpg'),
+              images: Array.isArray(p.images)
+                ? p.images.map((im) => ensureLocalStoreImage(im, '/images/banners/real-hero-mens.jpg'))
+                : [ensureLocalStoreImage(p.image, '/images/banners/real-hero-mens.jpg')]
+            }))
+          );
         }
         if (cRes.status === 'fulfilled' && Array.isArray(cRes.value) && cRes.value.length > 0) {
-          setCategories(cRes.value);
+          setCategories(
+            cRes.value.map((c) => {
+              if (!c || c.id === 'all') return c;
+              const init = initialCategories.find((i) => i.id === c.id);
+              const fallbackCard = init?.cardImage || init?.image || '/images/banners/real-hero-mens.jpg';
+              return {
+                ...init,
+                ...c,
+                image: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+                cardImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+                bannerImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard)
+              };
+            })
+          );
         }
         if (sRes.status === 'fulfilled' && sRes.value && typeof sRes.value === 'object') {
           setStoreSettings(prev => ({ ...prev, ...sRes.value }));
@@ -558,29 +593,22 @@ export default function App() {
       console.warn('[Sync] EventSource initialization failed:', e.message);
     }
 
-    // Periodic sync every 4 seconds (only accesses protected endpoints if user has an active token)
-    pollInterval = setInterval(async () => {
-      try {
-        const [freshProducts, freshReviews, freshSettings] = await Promise.all([
-          api.getProducts().catch(() => null),
-          api.getReviews().catch(() => null),
-          api.getSettings().catch(() => null)
-        ]);
-        if (Array.isArray(freshProducts) && freshProducts.length > 0) {
-          setProducts(prev => JSON.stringify(freshProducts) !== JSON.stringify(prev) ? freshProducts : prev);
-        }
-        if (Array.isArray(freshReviews)) {
-          setReviewsList(prev => JSON.stringify(freshReviews) !== JSON.stringify(prev) ? freshReviews : prev);
-        }
-        if (freshSettings && typeof freshSettings === 'object') {
-          setStoreSettings(prev => {
-            const merged = { ...defaultStoreSettings, ...prev, ...freshSettings };
-            return JSON.stringify(merged) !== JSON.stringify(prev) ? merged : prev;
-          });
-        }
+    // Real-time updates arrive instantly via SSE above.
+    // On tab focus/visibility return, gently refresh authenticated state only (with a 60s cooldown),
+    // instead of polling all public endpoints every 4 seconds.
+    let lastFocusSyncAt = Date.now();
+    const FOCUS_SYNC_COOLDOWN_MS = 60 * 1000;
 
-        if (api.getAuthToken()) {
-          const meRes = await api.getMe().catch((err) => {
+    const refreshOnFocus = async () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
+      lastFocusSyncAt = now;
+
+      if (!api.getAuthToken()) return;
+      try {
+        const [meRes, freshOrders] = await Promise.all([
+          api.getMe().catch((err) => {
             if (err?.status === 401) {
               api.clearAuthToken();
               setCurrentUser(null);
@@ -589,24 +617,34 @@ export default function App() {
               setUsersList([]);
             }
             return null;
-          });
+          }),
+          api.getOrders().catch(() => null)
+        ]);
 
-          if (meRes?.user) {
-            setCurrentUser(prev => JSON.stringify(prev) !== JSON.stringify(meRes.user) ? meRes.user : prev);
-            if (meRes.user.role === 'admin' || canAccessUsersTab(meRes.user)) {
-              const freshUsers = await api.getUsers().catch(() => null);
-              if (Array.isArray(freshUsers)) {
-                setUsersList(prev => JSON.stringify(freshUsers) !== JSON.stringify(prev) ? freshUsers : prev);
-              }
+        if (Array.isArray(freshOrders)) {
+          setOrders(prev => JSON.stringify(freshOrders) !== JSON.stringify(prev) ? freshOrders : prev);
+        }
+
+        if (meRes?.user) {
+          setCurrentUser(prev => JSON.stringify(prev) !== JSON.stringify(meRes.user) ? meRes.user : prev);
+          if (meRes.user.role === 'admin' || canAccessUsersTab(meRes.user)) {
+            const freshUsers = await api.getUsers().catch(() => null);
+            if (Array.isArray(freshUsers)) {
+              setUsersList(prev => JSON.stringify(freshUsers) !== JSON.stringify(prev) ? freshUsers : prev);
             }
           }
         }
-      } catch (err) {}
-    }, 4000);
+      } catch {}
+    };
+
+    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('visibilitychange', refreshOnFocus);
 
     return () => {
       if (evtSource) evtSource.close();
       if (pollInterval) clearInterval(pollInterval);
+      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('visibilitychange', refreshOnFocus);
     };
   }, []);
 
@@ -621,6 +659,19 @@ export default function App() {
   const [isStoriesOpen, setIsStoriesOpen] = useState(false);
   const [selectedStoryIndex, setSelectedStoryIndex] = useState(0);
   const [selectedQuickViewProduct, setSelectedQuickViewProduct] = useState(null);
+
+  // Immediately refresh orders whenever user opens Account orders or Admin panel
+  useEffect(() => {
+    if ((currentTab === 'account' || currentRoute === 'admin') && api.getAuthToken()) {
+      api.getOrders()
+        .then((freshOrders) => {
+          if (Array.isArray(freshOrders)) {
+            setOrders((prev) => (JSON.stringify(freshOrders) !== JSON.stringify(prev) ? freshOrders : prev));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [currentTab, currentRoute]);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [previousTab, setPreviousTab] = useState('home');
   const [previousCategory, setPreviousCategory] = useState(null);
@@ -960,6 +1011,7 @@ export default function App() {
   
   // Coupon state
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [orderGift, setOrderGift] = useState(EMPTY_ORDER_GIFT);
   const [discountPercent, setDiscountPercent] = useState(0);
 
   const [toastMessage, setToastMessage] = useState(null);
@@ -969,24 +1021,49 @@ export default function App() {
     const hiddenSectionIds = new Set(['all', 'offers']);
     return categories
       .filter((c) => c && c.id && !hiddenSectionIds.has(c.id))
-      .map((cat, idx) => ({
-        id: cat.id,
-        title: cat.name || cat.id,
-        storyName: cat.storyName || cat.name || '',
-        subtitle: cat.subtitle || '',
-        bannerImage: cat.image || '/images/shoes/real-mens-rolang-camel.jpg',
-        categoryId: cat.id,
-        filter: (p) => {
-          if (cat.id === 'luxury-gift') return p.hasCustomName || p.category === 'luxury-gift';
-          return p.category === cat.id;
-        },
-        autoScrollInterval: 3600 + (idx % 4) * 200
-      }));
+      .map((cat, idx) => {
+        if (cat.type === 'banner') {
+          return {
+            id: cat.id,
+            type: 'banner',
+            title: cat.name || '',
+            tagline: cat.tagline || '',
+            subtitle: cat.subtitle || '',
+            buttonText: cat.buttonText || 'تصفحي جميع المنتجات',
+            targetCategory: cat.targetCategory || 'all',
+            bannerImage: ensureLocalStoreImage(
+              cat.image || cat.cardImage || '/images/banners/real-storefront.jpg',
+              '/images/banners/real-storefront.jpg'
+            ),
+            filter: () => false
+          };
+        }
+        return {
+          id: cat.id,
+          type: 'category',
+          title: cat.name || cat.id,
+          storyName: cat.storyName || cat.name || '',
+          tagline: cat.tagline || '',
+          subtitle: cat.subtitle || '',
+          bannerImage: ensureLocalStoreImage(
+            cat.cardImage || cat.image || '/images/banners/real-hero-mens.jpg',
+            '/images/banners/real-hero-mens.jpg'
+          ),
+          categoryId: cat.id,
+          filter: (p) => {
+            if (cat.id === 'custom-embroidery') return p.hasCustomName || p.category === 'custom-embroidery';
+            if (cat.id === 'baby-clothes') return p.category === 'baby-clothes' || p.category === 'mom-care';
+            return p.category === cat.id;
+          },
+          autoScrollInterval: 3600 + (idx % 4) * 200
+        };
+      });
   }, [categories]);
 
   // Strictly dynamic stories: ONLY sections present below that contain at least one AVAILABLE item with a valid video!
   const activeStories = useMemo(() => {
     return homeSections
+      .filter((section) => section.type !== 'banner')
       .map((section) => {
         const sectionProducts = activeStoreProducts.filter(section.filter);
         const videoProducts = sectionProducts.filter(
@@ -1012,7 +1089,7 @@ export default function App() {
       .filter(Boolean);
   }, [homeSections, activeStoreProducts]);
 
-  // Sync with LocalStorage
+  // Sync with LocalStorage (v11)
   useEffect(() => {
     localStorage.setItem('hubaishi_products_v1', JSON.stringify(products));
   }, [products]);
@@ -1086,6 +1163,10 @@ export default function App() {
       await syncAuthenticatedData(loggedUser);
 
       const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true';
+      if (loggedUser.mustChangePassword) {
+        showToast('تم الدخول بكلمة المرور المؤقتة. يرجى تعيين كلمة مرور جديدة الآن.');
+        return { success: true, role: loggedUser.role, isStaff: staff, mustChangePassword: true };
+      }
       if (hasPendingCheckout) {
         setPendingCheckout(false);
         sessionStorage.removeItem('hubaishi_pending_checkout');
@@ -1191,6 +1272,10 @@ export default function App() {
       await syncAuthenticatedData(loggedUser);
 
       const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true';
+      if (loggedUser.mustChangePassword) {
+        showToast('تم الدخول بكلمة المرور المؤقتة. يرجى تعيين كلمة مرور جديدة الآن.');
+        return { success: true, role: loggedUser.role, isStaff: staff, mustChangePassword: true };
+      }
       if (hasPendingCheckout) {
         setPendingCheckout(false);
         sessionStorage.removeItem('hubaishi_pending_checkout');
@@ -1376,12 +1461,18 @@ export default function App() {
       return;
     }
     const qty = product.quantity || 1;
+    const incomingAddonsKey = getSelectedAddonsKey(product.selectedAddons);
+    const incomingGiftKey = product.isGift
+      ? `gift:${product.giftDetails?.recipientName || ''}:${product.giftDetails?.message || ''}`
+      : '';
     setCart((prevCart) => {
       const existingIndex = prevCart.findIndex(
         (item) => item.id === product.id && 
                   item.selectedSize === product.selectedSize &&
                   item.selectedColor === product.selectedColor &&
-                  item.customBabyName === product.customBabyName
+                  item.customBabyName === product.customBabyName &&
+                  getSelectedAddonsKey(item.selectedAddons) === incomingAddonsKey &&
+                  (item.isGift ? `gift:${item.giftDetails?.recipientName || ''}:${item.giftDetails?.message || ''}` : '') === incomingGiftKey
       );
       if (existingIndex > -1) {
         const updated = [...prevCart];
@@ -1417,6 +1508,7 @@ export default function App() {
     setCart([]);
     setAppliedCoupon(null);
     setDiscountPercent(0);
+    setOrderGift(EMPTY_ORDER_GIFT);
     showToast(`تم استلام وتأكيد طلبك بنجاح #${order.id}`);
   };
 
@@ -1542,20 +1634,42 @@ export default function App() {
     }
   };
 
-  // Order status update
+  // Order status update & archival (orders are never deleted)
   const handleUpdateOrderStatus = async (orderId, newStatus, extra = {}) => {
     try {
       const updated = await api.updateOrderStatus(orderId, newStatus, extra);
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? (updated || { ...o, status: newStatus, ...extra }) : o))
       );
-      showToast(
-        extra.shippingCost !== undefined
-          ? `تمت الموافقة على الطلب #${orderId} وتحديد رسوم التوصيل (${extra.shippingCost} ر.ي)`
-          : `تم تحديث حالة الطلب #${orderId} إلى: ${newStatus}`
-      );
+      if (extra.shippingCost !== undefined) {
+        showToast(`تمت الموافقة على الطلب #${orderId} وتحديد رسوم التوصيل (${extra.shippingCost} ر.ي)`);
+      } else if (extra.archive || newStatus === 'منتهية') {
+        showToast(`تم إنهاء وأرشفة الطلب #${orderId} وترحيله إلى الأرشيف`);
+      } else {
+        showToast(`تم تحديث حالة الطلب #${orderId} إلى: ${updated?.status || newStatus}`);
+      }
+      return updated;
     } catch (err) {
       showToast(err?.message || 'تعذر تحديث حالة الطلب');
+      return null;
+    }
+  };
+
+  const handleArchiveOrder = async (orderId) => {
+    try {
+      const archived = await api.archiveOrder(orderId);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? (archived || { ...o, status: 'منتهية', isArchived: true, archivedAt: new Date().toISOString() })
+            : o
+        )
+      );
+      showToast(`تم إنهاء الطلب #${orderId} وأرشفته بنجاح`);
+      return archived;
+    } catch (err) {
+      showToast(err?.message || 'تعذر أرشفة الطلب');
+      return null;
     }
   };
 
@@ -1660,6 +1774,7 @@ export default function App() {
             onReorderCategories={handleReorderCategories}
             orders={orders}
             onUpdateOrderStatus={handleUpdateOrderStatus}
+            onArchiveOrder={handleArchiveOrder}
             onLogout={handleAdminLogout}
             onReturnToStore={() => navigateTo('store')}
             storeSettings={storeSettings}
@@ -1765,10 +1880,10 @@ export default function App() {
         onOpenHelp={openHelpView}
       />
 
-      <main className={`w-full flex-1 space-y-8 sm:space-y-12 pb-10 sm:pb-12 transition-all duration-300 ${
+      <main className={`w-full flex-1 space-y-4 sm:space-y-12 pb-8 sm:pb-12 transition-all duration-300 ${
         currentTab === 'account' && !currentUser ? 'auth-themed' : ''
       } ${
-        isSearchOpen ? 'pt-[166px] sm:pt-[188px]' : 'pt-[108px] sm:pt-[124px]'
+        isSearchOpen ? 'pt-[126px] sm:pt-[172px]' : 'pt-[74px] sm:pt-[110px]'
       }`}>
         {currentTab === 'product' && selectedProduct ? (
           <ProductDetailView
@@ -1819,6 +1934,8 @@ export default function App() {
             onRemoveCoupon={handleRemoveCoupon}
             onReturnHome={navigateHome}
             storeSettings={storeSettings}
+            orderGift={orderGift}
+            onChangeOrderGift={setOrderGift}
           />
         ) : currentTab === 'wishlist' ? (
           <WishlistView
@@ -1853,6 +1970,22 @@ export default function App() {
             isAdminLoggedIn={isAdminLoggedIn}
             storeSettings={storeSettings}
             isPendingCheckout={pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true'}
+            onPasswordChanged={(updatedUser) => {
+              setCurrentUser(updatedUser);
+              const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true';
+              if (hasPendingCheckout) {
+                setPendingCheckout(false);
+                sessionStorage.removeItem('hubaishi_pending_checkout');
+                navigateTo('store');
+                setTimeout(() => {
+                  setIsCheckoutOpen(true);
+                  window.history.pushState({ modal: 'checkout' }, '', '#checkout');
+                  showToast('تم حفظ كلمة المرور الجديدة! جاري نقلك لإتمام طلبك.');
+                }, 200);
+              } else {
+                showToast('تم حفظ كلمة المرور الجديدة بنجاح! ✨');
+              }
+            }}
           />
         ) : (
           <>
@@ -1950,7 +2083,7 @@ export default function App() {
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 lg:gap-5">
+                    <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4 lg:gap-5">
                       {filteredProducts.map((product) => (
                         <ProductCard
                           key={product.id}
@@ -1970,51 +2103,50 @@ export default function App() {
               <>
                 {/* Dynamic Multi-Slide Hero Carousel */}
                 <HeroCarousel
+                  slides={storeSettings.heroSlides}
                   onExploreClick={(catId) => handleSelectCategory(catId || 'all')}
                 />
 
-            {/* Store Sections: كل قسم له كرت بنر فاخر (الصورة المربعة الكبيرة + الاسم + الوصف) وشريط منتجات أفقي */}
-            {homeSections.map((section, idx) => (
+            {/* Store Sections & Inline Promotional Banners (exact order from AdminPanel) */}
+            {homeSections.map((section) => (
               <React.Fragment key={section.id}>
-                <ProductSectionCarousel
-                  title={section.title}
-                  subtitle={section.subtitle}
-                  storyName={section.storyName}
-                  image={section.bannerImage}
-                  categoryId={section.categoryId}
-                  onExploreCategory={handleSelectCategory}
-                  products={activeStoreProducts.filter(section.filter)}
-                  onAddToCart={handleAddToCart}
-                  cart={cart}
-                  onOpenQuickView={handleOpenProduct}
-                  wishlist={wishlist}
-                  onToggleFavorite={handleToggleFavorite}
-                  autoScrollInterval={section.autoScrollInterval}
-                />
-
-                {/* Elegant Lifestyle Brand Banner between section 4 and 5 */}
-                {idx === 3 && (
-                  <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2">
-                    <div className="relative rounded-3xl overflow-hidden shadow-sm border border-amber-200 grid grid-cols-1 md:grid-cols-12 items-center bg-gradient-to-l from-[#1C1208] via-[#2C1A0B] to-[#3B230E]">
-                      <div className="md:col-span-7 p-6 sm:p-10 text-white space-y-2.5 text-right">
-                        <span className="hero-badge text-xs font-bold bg-[#B45309] text-white px-3 py-1 rounded-full shadow-xs inline-block">
-                          عرض الثلاثية وتحطيم الأسعار حتى 50%
-                        </span>
-                        <h3 className="text-xl sm:text-3xl font-black leading-snug drop-shadow-sm">
-                          راحة الأجسام تبدأ من الأقدام... أناقة تُختار ولا تُقلَّد
-                        </h3>
-                        <p className="text-xs sm:text-sm text-amber-50 leading-relaxed font-medium">
-                          زوروا معرض الحبيشي في إب – شارع العدين جوار مركز النمر التجاري أو اطلبوا أونلاين بتوصيل فوري لكل محافظات اليمن.
-                        </p>
-                        <div className="pt-2">
-                          <button
-                            type="button"
-                            onClick={() => handleSelectCategory('all')}
-                            className="bg-white hover:bg-amber-50 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
-                          >
-                            <span>تسوق التشكيلة الكاملة</span>
-                            <ArrowLeft className="w-4 h-4 text-[#B45309]" />
-                          </button>
+                {section.type === 'banner' ? (
+                  <section className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 py-2">
+                    <div className="storefront-lifestyle-banner relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs border">
+                      <div className="storefront-banner-glow pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl" />
+                      <div className="grid grid-cols-12 items-stretch min-h-[160px] sm:min-h-[195px]">
+                        <div className="col-span-7 relative z-10 p-5 sm:p-8 flex flex-col justify-center gap-2 text-right">
+                          {section.tagline && (
+                            <span className="lifestyle-badge text-[10px] sm:text-xs font-bold px-3 py-1 rounded-full shadow-2xs w-fit">
+                              {section.tagline}
+                            </span>
+                          )}
+                          <h3 className="storefront-section-title text-base sm:text-2xl lg:text-[26px] font-black leading-snug">
+                            {section.title}
+                          </h3>
+                          {section.subtitle && (
+                            <p className="storefront-section-subtitle text-[11px] sm:text-sm leading-relaxed font-medium max-w-xl line-clamp-2">
+                              {section.subtitle}
+                            </p>
+                          )}
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectCategory(section.targetCategory || 'all')}
+                              className="lifestyle-cta-btn font-bold px-5 py-2 rounded-xl text-[11px] sm:text-xs shadow-xs transition-all active:scale-95 inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <span>{section.buttonText || 'تصفحي جميع المنتجات'}</span>
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="col-span-5 relative overflow-hidden min-h-[160px] sm:min-h-[195px]">
+                          <img
+                            src={section.bannerImage || '/images/banners/real-storefront.jpg'}
+                            alt={section.title || 'الحبيشي لماركات الأحذية'}
+                            className="absolute inset-0 w-full h-full object-cover"
+                          />
+                          <div className="storefront-banner-seam absolute inset-y-0 right-0 w-10 sm:w-16 pointer-events-none" />
                         </div>
                       </div>
                       <div className="md:col-span-5 p-4 flex items-center justify-center bg-white/5">
@@ -2028,6 +2160,23 @@ export default function App() {
                       </div>
                     </div>
                   </section>
+                ) : (
+                  <ProductSectionCarousel
+                    title={section.title}
+                    tagline={section.tagline}
+                    subtitle={section.subtitle}
+                    storyName={section.storyName}
+                    image={section.bannerImage}
+                    categoryId={section.categoryId}
+                    onExploreCategory={handleSelectCategory}
+                    products={activeStoreProducts.filter(section.filter)}
+                    onAddToCart={handleAddToCart}
+                    cart={cart}
+                    onOpenQuickView={handleOpenProduct}
+                    wishlist={wishlist}
+                    onToggleFavorite={handleToggleFavorite}
+                    autoScrollInterval={section.autoScrollInterval}
+                  />
                 )}
               </React.Fragment>
             ))}
@@ -2109,6 +2258,8 @@ export default function App() {
         onCompleteOrder={handleCompleteOrder}
         storeSettings={storeSettings}
         currentUser={currentUser}
+        orderGift={orderGift}
+        onChangeOrderGift={setOrderGift}
       />
       </Suspense>
 

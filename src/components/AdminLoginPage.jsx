@@ -177,7 +177,7 @@ export default function AdminLoginPage({
                 dir="ltr"
                 autoComplete="username"
                 maxLength={100}
-                placeholder="admin@littleangel.com"
+                placeholder="admin@alhubaishi-shoes.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white rounded-xl py-2.5 pl-10 pr-3 text-xs outline-none transition-all text-left disabled:opacity-60 disabled:cursor-not-allowed"

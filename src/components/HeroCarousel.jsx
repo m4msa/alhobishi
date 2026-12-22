@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
+import { DEFAULT_HERO_SLIDES } from '../data/defaultBanners';
 
 export default function HeroCarousel({ onExploreClick }) {
   const slides = [
@@ -37,6 +38,12 @@ export default function HeroCarousel({ onExploreClick }) {
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
+    if (currentSlide >= slides.length) {
+      setCurrentSlide(0);
+    }
+  }, [slides.length, currentSlide]);
+
+  useEffect(() => {
     if (isDragging) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
@@ -52,18 +59,17 @@ export default function HeroCarousel({ onExploreClick }) {
   const handleDragEnd = (clientX) => {
     if (dragStartX === null || !isDragging) return;
     const diff = clientX - dragStartX;
+    // Natural RTL swipe: dragging right (diff > 45) advances to next slide, dragging left (diff < -45) goes back
     if (diff > 45) {
-      // Swiped right (in RTL -> previous)
-      setCurrentSlide((prev) => (prev > 0 ? prev - 1 : slides.length - 1));
-    } else if (diff < -45) {
-      // Swiped left (in RTL -> next)
       setCurrentSlide((prev) => (prev + 1) % slides.length);
+    } else if (diff < -45) {
+      setCurrentSlide((prev) => (prev > 0 ? prev - 1 : slides.length - 1));
     }
     setDragStartX(null);
     setIsDragging(false);
   };
 
-  const slide = slides[currentSlide];
+  const slide = slides[currentSlide] || slides[0];
 
   return (
     <div className="storefront-hero relative w-full overflow-hidden bg-gradient-to-b from-amber-50/50 via-white to-amber-50/20 pt-2 pb-4 select-none">
@@ -128,14 +134,14 @@ export default function HeroCarousel({ onExploreClick }) {
             </div>
           </div>
 
-          {/* Pagination Indicators with Accessible 28x28px Touch Target Area */}
-          <div className="absolute bottom-4 inset-x-0 z-20 flex justify-center items-center gap-1">
+          {/* Compact Pagination Indicators */}
+          <div className="absolute bottom-0.5 sm:bottom-2 right-3 sm:right-6 z-20 flex items-center gap-1">
             {slides.map((_, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => setCurrentSlide(idx)}
-                className="min-w-[28px] min-h-[28px] flex items-center justify-center p-1 rounded-full transition-transform active:scale-90"
+                className="min-w-[22px] min-h-[22px] flex items-center justify-center p-0.5 rounded-full transition-transform active:scale-90 cursor-pointer"
                 aria-label={`الانتقال إلى الشريحة ${idx + 1}`}
               >
                 <span
@@ -146,9 +152,7 @@ export default function HeroCarousel({ onExploreClick }) {
               </button>
             ))}
           </div>
-
         </div>
-
       </div>
     </div>
   );

@@ -1,10 +1,13 @@
+import { isValidPaymentMethodId, getPaymentMethodLabel } from './paymentMethods.js';
+import { isValidInternationalPhone } from '../data/arabCountries.js';
+
 /**
  * Utility functions for cart, coupon, checkout validation, and order calculations.
  * Designed with defensive engineering and Clean Code principles.
  */
 
 export const FALLBACK_IMAGE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23FEF3C7'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23B45309' font-size='12' font-family='sans-serif'%3Eصورة الحذاء%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23fef3c7'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23b45309' font-size='12' font-family='sans-serif'%3Eصورة المنتج%3C/text%3E%3C/svg%3E";
 
 /**
  * Converts Eastern Arabic numerals (٠-٩) to standard Western digits (0-9).
@@ -17,9 +20,8 @@ export function toEnglishDigits(str) {
 }
 
 /**
- * Normalizes a Yemeni or Gulf mobile phone number.
- * Supports Yemeni formats (+9677XXXXXXXX, 009677XXXXXXXX, 07XXXXXXXX, 7XXXXXXXX)
- * and Saudi 05XXXXXXXX formats.
+ * Normalizes a Saudi mobile phone number to the standard 05XXXXXXXX format.
+ * Accepts formats: +9665XXXXXXXX, 009665XXXXXXXX, 9665XXXXXXXX, 5XXXXXXXX, 05XXXXXXXX.
  */
 export function normalizeSaudiPhone(rawPhone) {
   if (!rawPhone) return '';
@@ -53,11 +55,11 @@ export function normalizeSaudiPhone(rawPhone) {
 }
 
 /**
- * Validates whether a given phone number is a valid Yemeni (7XXXXXXXX) or regional mobile number.
+ * Validates whether a given phone number is a valid Saudi mobile number (10 digits starting with 05).
  */
 export function isValidSaudiPhone(phone) {
   const normalized = normalizeSaudiPhone(phone);
-  return /^7\d{8}$/.test(normalized) || /^05\d{8}$/.test(normalized);
+  return /^05\d{8}$/.test(normalized);
 }
 
 /**
@@ -159,7 +161,7 @@ export function formatCouponBenefitLabel(coupon) {
 }
 
 /**
- * Hardened order & cart calculations supporting percentage (up to 100%), fixed YER,
+ * Hardened order & cart calculations supporting percentage (up to 100%), fixed SAR,
  * free shipping coupons, max discount caps, and minimum order thresholds.
  */
 export function calculateOrderSummary({
@@ -179,12 +181,12 @@ export function calculateOrderSummary({
   const freeShippingThreshold =
     Number(storeSettings?.freeShippingThreshold) >= 0
       ? Number(storeSettings?.freeShippingThreshold)
-      : 25000;
+      : 299;
 
   const standardShippingFee =
     Number(storeSettings?.standardShippingFee ?? storeSettings?.shippingFee) >= 0
       ? Number(storeSettings?.standardShippingFee ?? storeSettings?.shippingFee)
-      : 1000;
+      : 25;
 
   // Resolve full coupon details if a coupon object or code string was supplied
   let resolvedCoupon = null;
@@ -358,14 +360,6 @@ export const PAYMENT_METHODS = [
 
 export const isWalletPaymentMethod = (methodId) => Boolean(methodId && methodId !== 'cod');
 
-export function getPaymentMethodLabel(methodId) {
-  if (!methodId) return 'الدفع عند الاستلام';
-  const found = PAYMENT_METHODS.find((m) => m.id === methodId);
-  if (found) return found.label;
-  if (methodId === 'cash_on_delivery') return 'عند الاستلام';
-  return methodId;
-}
-
 /**
  * Validates all fields of the checkout form.
  */
@@ -380,26 +374,21 @@ export function validateCheckoutForm(formData, cartItems = []) {
     errors.name = 'يرجى إدخال الاسم الكامل (3 أحرف على الأقل)';
   }
 
-  if (!formData?.phone || !isValidSaudiPhone(formData.phone)) {
-    errors.phone = 'يرجى إدخال رقم جوال يمني أو خليجي صحيح (مثال: 77XXXXXXX أو 05XXXXXXXX)';
+  if (!formData?.phone || !isValidInternationalPhone(formData.phone)) {
+    errors.phone = 'يرجى إدخال رقم جوال صحيح مع رمز الدولة (مثال: +966 أو +967)';
   }
 
   if (!formData?.city || !String(formData.city).trim()) {
-    errors.city = 'يرجى اختيار مدينة التوصيل';
+    errors.city = 'يرجى اختيار المدينة / المحافظة';
   }
 
-  if (!formData?.address || !isValidAddress(formData.address)) {
-    errors.address = 'يرجى إدخال العنوان واسم الحي بوضوح (5 أحرف على الأقل)';
+  const combinedAddress = [formData?.district, formData?.address].filter(Boolean).join(' ').trim();
+  if (!combinedAddress || combinedAddress.length < 2) {
+    errors.address = 'يرجى إدخال الحي أو العنوان الوطني المختصر';
   }
 
-  const validPaymentMethods = PAYMENT_METHODS.map((m) => m.id);
-  if (!formData?.paymentMethod || !validPaymentMethods.includes(formData.paymentMethod)) {
+  if (!formData?.paymentMethod || !isValidPaymentMethodId(formData.paymentMethod)) {
     errors.paymentMethod = 'يرجى اختيار طريقة دفع معتمدة';
-  } else if (isWalletPaymentMethod(formData.paymentMethod)) {
-    const cleanRef = String(formData.paymentReference || '').trim();
-    if (cleanRef.length < 3) {
-      errors.paymentReference = 'يرجى كتابة الرقم المرجعي للعملية';
-    }
   }
 
   return {
@@ -414,39 +403,59 @@ export function validateCheckoutForm(formData, cartItems = []) {
 export function generateWhatsAppOrderUrl({ order, storeSettings = {} }) {
   if (!order) return '';
   const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
-  const rawWhatsapp = storeSettings?.whatsappNumber || '967777711082';
+  const rawWhatsapp = storeSettings?.whatsappNumber || '967775302137';
   const whatsappNumber = rawWhatsapp.replace(/[^\d]/g, '');
 
   const items = Array.isArray(order.items) ? order.items : [];
   const itemsSummary = items
     .map((it) => {
       const size = it.selectedSize || 'قياسي';
-      const color = it.selectedColor || 'أسود ملكي';
-      const embroidery = it.customBabyName ? `، نقش/إهداء: ${it.customBabyName}` : '';
+      const color = it.selectedColor || 'وردي';
+      const embroidery = it.customBabyName ? `، تطريز اسم: ${it.customBabyName}` : '';
+      const addonsText = Array.isArray(it.selectedAddons) && it.selectedAddons.length > 0
+        ? `، إضافات: ${it.selectedAddons.map((a) => `${a.name}${Number(a.price) > 0 ? ` (+${a.price} ر.ي)` : ''}`).join(' + ')}`
+        : '';
+      const giftText = it.isGift && it.giftDetails?.recipientName
+        ? `، 🎁 هدية إلى: ${it.giftDetails.recipientName}${it.giftDetails.hideSender ? ' (بدون ذكر المرسل)' : (it.giftDetails.senderName ? ` من: ${it.giftDetails.senderName}` : '')}${it.giftDetails.message ? ` [رسالة: ${it.giftDetails.message}]` : ''}`
+        : '';
       const notes = it.customNotes ? ` (ملاحظة: ${it.customNotes})` : '';
-      return `- ${it.name} (مقاس: ${size}، لون: ${color}${embroidery}${notes}) × ${it.quantity}`;
+      return `- ${it.name} (مقاس: ${size}، لون: ${color}${embroidery}${addonsText}${giftText}${notes}) × ${it.quantity}`;
     })
     .join('\n');
 
   const customer = order.customer || {};
-  const paymentLines = [`طريقة الدفع: ${getPaymentMethodLabel(customer.paymentMethod)}`];
-  if (customer.paymentReference) {
-    paymentLines.push(`الرقم المرجعي للعملية: ${customer.paymentReference}`);
-  }
+  const orderGiftLines = order.orderGift?.enabled && order.orderGift.recipientName
+    ? [
+        '',
+        '*🎁 تفاصيل الهدية (للطلب بالكامل):*',
+        `المُهدى إليه: ${order.orderGift.recipientName}`,
+        ...(order.orderGift.recipientPhone ? [`جوال المُهدى إليه: ${order.orderGift.recipientPhone}`] : []),
+        `المُرسِل: ${order.orderGift.hideSender ? 'هدية مفاجئة (بدون ذكر الاسم)' : (order.orderGift.senderName || customer.name || 'غير محدد')}`,
+        ...(order.orderGift.message ? [`رسالة الإهداء: "${order.orderGift.message}"`] : [])
+      ]
+    : [];
+
   const message = [
     `مرحباً متجر ${storeName}`,
     `أرغب بتأكيد طلبي رقم: *${order.id}*`,
     '',
     '*المنتجات المشتراة:*',
     itemsSummary,
+    ...orderGiftLines,
     '',
     '*بيانات العميل والتوصيل:*',
     `الاسم: ${customer.name || ''}`,
     `الجوال: ${customer.phone || ''}`,
-    `العنوان: ${customer.city || ''} - ${customer.address || ''}`,
-    ...paymentLines,
+    `الدولة/العنوان: ${[customer.country, customer.city, customer.district, customer.address].filter(Boolean).join(' - ')}`,
+    `طريقة الدفع: ${getPaymentMethodLabel(customer.paymentMethod)}`,
+    ...(customer.paymentReference ? [`الرقم المرجعي: ${customer.paymentReference}`] : []),
+    ...(Array.isArray(customer.paymentDetails)
+      ? customer.paymentDetails
+          .filter((d) => d && d.type === 'text' && d.value && d.value !== customer.paymentReference)
+          .map((d) => `${d.label}: ${d.value}`)
+      : []),
     order.shippingPendingApproval && !order.shippingApprovedByAdmin
-      ? 'رسوم التوصيل: عند الاستلام'
+      ? 'رسوم التوصيل: يُحدد بعد موافقة الإدارة'
       : `رسوم التوصيل: ${order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost} ر.ي`}`,
     `المبلغ الإجمالي: *${order.total} ر.ي*`,
     '',

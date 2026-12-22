@@ -11,7 +11,13 @@ import { fileURLToPath } from 'url';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { THEME_COLOR_KEYS } from '../src/utils/themeColors.js';
 import {
+  buildOtpEmail,
+  buildPasswordResetEmail,
+  buildTestEmail
+} from './emailTemplates.js';
+import {
   loadDb,
+  flushPendingSave,
   getProducts,
   getProductById,
   addProduct,
@@ -26,13 +32,17 @@ import {
   getOrderById,
   addOrder,
   updateOrderStatus,
-  deleteOrder,
+  archiveOrder,
   getUsers,
   getUserById,
   findUserByIdentifier,
   findAuthUserByIdentifier,
   verifyPassword,
   upgradeUserPasswordHash,
+  setUserTempResetPassword,
+  clearUserTempResetPassword,
+  incrementUserTempResetAttempts,
+  completePasswordReset,
   sanitizeUser,
   normalizePhoneDigits,
   addUser,
@@ -63,6 +73,12 @@ import {
   calculateOrderSummary,
   validateCoupon
 } from '../src/utils/orderCalculations.js';
+import {
+  ORDER_STATUS_OPTIONS,
+  normalizeOrderStatus,
+  isOrderArchived,
+  isOrderPending
+} from '../src/utils/orderStatuses.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -243,6 +259,7 @@ app.use(cors({
 const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 300,
+  keyGenerator: getClientIp,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'طلبات كثيرة جداً، يرجى المحاولة بعد قليل.' }
@@ -252,6 +269,7 @@ const generalLimiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 15,
+  keyGenerator: getClientIp,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
@@ -438,6 +456,7 @@ function isStrictEmail(email) {
 const publicWriteLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 30,
+  keyGenerator: getClientIp,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'تم تجاوز الحد المسموح للطلبات، يرجى المحاولة بعد قليل.' }
@@ -446,6 +465,7 @@ const publicWriteLimiter = rateLimit({
 app.use('/api', generalLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/set-new-password', authLimiter);
 
 // ── Body Parsing ───────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }));
@@ -545,14 +565,18 @@ app.get('/api/overview', requireStaff, (req, res) => {
   const db = loadDb();
   const orders = db.orders || [];
   const reviews = db.reviews || [];
-  const totalSales = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-  const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'processing' || o.status === 'قيد التجهيز').length;
+  const totalSales = orders
+    .filter(o => normalizeOrderStatus(o?.status) !== 'ملغي')
+    .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const pendingOrders = orders.filter(o => isOrderPending(o)).length;
+  const archivedOrders = orders.filter(o => isOrderArchived(o)).length;
   const pendingReviews = reviews.filter(r => r.status === 'pending' || !r.isVisible).length;
 
   res.json({
     totalSales: Math.round(totalSales * 100) / 100,
     ordersCount: orders.length,
     pendingOrdersCount: pendingOrders,
+    archivedOrdersCount: archivedOrders,
     productsCount: db.products.length,
     categoriesCount: db.categories.filter(c => c && c.id !== 'all').length,
     usersCount: db.users.length,
@@ -596,11 +620,32 @@ app.post('/api/products', requireAuth, (req, res) => {
     const safeImages = Array.isArray(rawBody.images)
       ? rawBody.images.map(u => cleanSafeUrl(u)).filter(Boolean)
       : undefined;
+    const sanitizeAddonOptions = (list) => {
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((opt, idx) => {
+          if (!opt || typeof opt !== 'object') return null;
+          const cleanOptName = cleanText(opt.name, 140);
+          if (!cleanOptName) return null;
+          const p = Number(opt.price);
+          const cleanOptPrice = Number.isFinite(p) && p > 0 ? Math.round(p * 100) / 100 : 0;
+          return {
+            id: cleanText(opt.id, 80) || `addon-${idx}-${Date.now()}`,
+            name: cleanOptName,
+            price: cleanOptPrice
+          };
+        })
+        .filter(Boolean);
+    };
+
     const safeBody = {
       ...rawBody,
       name: cleanText(name, 200),
       description: cleanText(rawBody.description, 3000),
       price: Math.max(0, Number(price) || 0),
+      ...(rawBody.allowGift !== undefined ? { allowGift: Boolean(rawBody.allowGift) } : {}),
+      ...(rawBody.giftPrice !== undefined ? { giftPrice: Math.max(0, Math.round((Number(rawBody.giftPrice) || 0) * 100) / 100) } : {}),
+      ...(rawBody.addonOptions !== undefined ? { addonOptions: sanitizeAddonOptions(rawBody.addonOptions) } : {}),
       ...(rawBody.image !== undefined ? { image: cleanSafeUrl(rawBody.image) } : {}),
       ...(safeImages !== undefined ? { images: safeImages } : {}),
       ...(rawBody.video !== undefined ? { video: cleanSafeUrl(rawBody.video) } : {})
@@ -644,6 +689,25 @@ app.put('/api/products/:id', requireAuth, (req, res) => {
         if (req.body.price !== undefined) filteredUpdates.price = Math.max(0, Number(req.body.price) || 0);
         if (req.body.originalPrice !== undefined) filteredUpdates.originalPrice = req.body.originalPrice;
         if (req.body.currency !== undefined) filteredUpdates.currency = req.body.currency;
+        if (req.body.allowGift !== undefined) filteredUpdates.allowGift = Boolean(req.body.allowGift);
+        if (req.body.giftPrice !== undefined) {
+          filteredUpdates.giftPrice = Math.max(0, Math.round((Number(req.body.giftPrice) || 0) * 100) / 100);
+        }
+        if (req.body.addonOptions !== undefined && Array.isArray(req.body.addonOptions)) {
+          filteredUpdates.addonOptions = req.body.addonOptions
+            .map((opt, idx) => {
+              if (!opt || typeof opt !== 'object') return null;
+              const cleanOptName = cleanText(opt.name, 140);
+              if (!cleanOptName) return null;
+              const p = Number(opt.price);
+              return {
+                id: cleanText(opt.id, 80) || `addon-${idx}`,
+                name: cleanOptName,
+                price: Number.isFinite(p) && p > 0 ? Math.round(p * 100) / 100 : 0
+              };
+            })
+            .filter(Boolean);
+        }
       }
       if (perms.canEditProduct || perms.canEditProductImages) {
         if (req.body.image !== undefined) filteredUpdates.image = cleanSafeUrl(req.body.image);
@@ -682,6 +746,21 @@ app.put('/api/products/:id', requireAuth, (req, res) => {
       cleanAdminBody.images = cleanAdminBody.images.map(u => cleanSafeUrl(u)).filter(Boolean);
     }
     if (cleanAdminBody.video !== undefined) cleanAdminBody.video = cleanSafeUrl(cleanAdminBody.video);
+    if (cleanAdminBody.addonOptions !== undefined && Array.isArray(cleanAdminBody.addonOptions)) {
+      cleanAdminBody.addonOptions = cleanAdminBody.addonOptions
+        .map((opt, idx) => {
+          if (!opt || typeof opt !== 'object') return null;
+          const cleanOptName = cleanText(opt.name, 140);
+          if (!cleanOptName) return null;
+          const p = Number(opt.price);
+          return {
+            id: cleanText(opt.id, 80) || `addon-${idx}`,
+            name: cleanOptName,
+            price: Number.isFinite(p) && p > 0 ? Math.round(p * 100) / 100 : 0
+          };
+        })
+        .filter(Boolean);
+    }
 
     const updated = updateProduct(req.params.id, cleanAdminBody);
     broadcastRealtimeEvent('PRODUCTS_UPDATED', { action: 'UPDATE', productId: updated.id });
@@ -751,9 +830,13 @@ app.post('/api/categories', requireAuth, (req, res) => {
     const rawCat = stripProtoKeys(req.body);
     const newCat = addCategory({
       ...rawCat,
-      name: cleanText(name, 120),
+      type: rawCat.type === 'banner' ? 'banner' : 'category',
+      name: cleanText(name, 160),
       storyName: cleanText(rawCat.storyName || name, 120),
-      subtitle: cleanText(rawCat.subtitle, 250),
+      tagline: cleanText(rawCat.tagline, 140),
+      subtitle: cleanText(rawCat.subtitle, 320),
+      buttonText: cleanText(rawCat.buttonText || '', 60),
+      targetCategory: cleanText(rawCat.targetCategory || 'all', 80),
       ...(rawCat.image !== undefined ? { image: cleanSafeUrl(rawCat.image) } : {})
     });
     broadcastRealtimeEvent('CATEGORIES_UPDATED', { action: 'ADD', categoryId: newCat.id });
@@ -791,9 +874,13 @@ app.put('/api/categories/:id', requireAuth, (req, res) => {
     }
     const rawCat = stripProtoKeys(req.body);
     const safeCat = {
-      ...(rawCat.name !== undefined ? { name: cleanText(rawCat.name, 120) } : {}),
+      ...(rawCat.type !== undefined ? { type: rawCat.type === 'banner' ? 'banner' : 'category' } : {}),
+      ...(rawCat.name !== undefined ? { name: cleanText(rawCat.name, 160) } : {}),
       ...(rawCat.storyName !== undefined ? { storyName: cleanText(rawCat.storyName, 120) } : {}),
-      ...(rawCat.subtitle !== undefined ? { subtitle: cleanText(rawCat.subtitle, 250) } : {}),
+      ...(rawCat.tagline !== undefined ? { tagline: cleanText(rawCat.tagline, 140) } : {}),
+      ...(rawCat.subtitle !== undefined ? { subtitle: cleanText(rawCat.subtitle, 320) } : {}),
+      ...(rawCat.buttonText !== undefined ? { buttonText: cleanText(rawCat.buttonText, 60) } : {}),
+      ...(rawCat.targetCategory !== undefined ? { targetCategory: cleanText(rawCat.targetCategory, 80) } : {}),
       ...(rawCat.image !== undefined ? { image: cleanSafeUrl(rawCat.image) } : {})
     };
     const updated = updateCategory(req.params.id, safeCat);
@@ -869,21 +956,74 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
 
     const cleanCustomerName = cleanText(customer.name, 120);
     const cleanPhone = cleanText(customer.phone, 30);
+    const cleanCountry = cleanText(customer.country, 60) || 'السعودية';
     const cleanCity = cleanText(customer.city, 80);
+    const cleanDistrict = cleanText(customer.district, 100);
     const cleanAddress = cleanText(customer.address, 300);
 
-    if (!cleanCustomerName || !cleanPhone || !cleanAddress) {
+    if (!cleanCustomerName || !cleanPhone || (!cleanAddress && !cleanDistrict && !cleanCity)) {
       return res.status(400).json({ error: 'الاسم ورقم الجوال والعنوان مطلوبون لإتمام الطلب' });
     }
 
     // Re-price items authoritatively from DB when possible to prevent client price tampering
     const verifiedItems = items.map(item => {
       const dbProd = item?.id !== undefined ? getProductById(item.id) : null;
-      const unitPrice = dbProd ? Math.max(0, Number(dbProd.price) || 0) : Math.max(0, Number(item.price) || 0);
+      const basePrice = dbProd ? Math.max(0, Number(dbProd.price) || 0) : Math.max(0, Number(item.basePrice ?? item.price) || 0);
+      const rawSelectedAddons = Array.isArray(item.selectedAddons) ? item.selectedAddons : [];
+      const dbAddons = Array.isArray(dbProd?.addonOptions) ? dbProd.addonOptions : [];
+      const verifiedAddons = rawSelectedAddons
+        .map((sel) => {
+          if (!sel || typeof sel !== 'object') return null;
+          if (dbProd && dbAddons.length > 0) {
+            const matched = dbAddons.find(
+              (a) =>
+                (sel.id && String(a.id) === String(sel.id)) ||
+                (sel.name && String(a.name).trim() === String(sel.name).trim())
+            );
+            if (!matched) return null;
+            return {
+              id: String(matched.id || matched.name),
+              name: cleanText(matched.name, 140),
+              price: Math.max(0, Number(matched.price) || 0)
+            };
+          }
+          const cleanOptName = cleanText(sel.name, 140);
+          if (!cleanOptName) return null;
+          return {
+            id: cleanText(sel.id, 80) || cleanOptName,
+            name: cleanOptName,
+            price: Math.max(0, Number(sel.price) || 0)
+          };
+        })
+        .filter(Boolean);
+      const addonsTotal = Math.round(verifiedAddons.reduce((s, a) => s + a.price, 0) * 100) / 100;
+      const isGift = Boolean(item.isGift && item.giftDetails?.recipientName);
+      const verifiedGiftPrice = isGift
+        ? (dbProd ? Math.max(0, Number(dbProd.giftPrice) || 0) : Math.max(0, Number(item.giftPrice ?? item.giftDetails?.giftPrice) || 0))
+        : 0;
+      const sanitizedGiftDetails = isGift
+        ? {
+            recipientName: cleanText(item.giftDetails.recipientName, 100),
+            recipientPhone: cleanText(item.giftDetails.recipientPhone, 30),
+            senderName: item.giftDetails.hideSender ? '' : cleanText(item.giftDetails.senderName, 100),
+            hideSender: Boolean(item.giftDetails.hideSender),
+            message: cleanText(item.giftDetails.message, 300),
+            giftPrice: verifiedGiftPrice
+          }
+        : null;
+      const unitPrice = dbProd
+        ? Math.round((basePrice + addonsTotal + verifiedGiftPrice) * 100) / 100
+        : Math.max(0, Number(item.price) || (basePrice + addonsTotal + verifiedGiftPrice));
       const quantity = Math.min(99, Math.max(1, parseInt(item.quantity, 10) || 1));
       return {
         ...item,
         name: cleanText(dbProd?.name || item.name, 200),
+        basePrice,
+        addonsTotal,
+        selectedAddons: verifiedAddons,
+        isGift,
+        giftPrice: verifiedGiftPrice,
+        giftDetails: sanitizedGiftDetails,
         price: unitPrice,
         quantity,
         customBabyName: cleanText(item.customBabyName, 60),
@@ -924,6 +1064,18 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
       updateSettings({ coupons: updatedCoupons });
     }
 
+    const rawPaymentDetails = Array.isArray(customer.paymentDetails)
+      ? customer.paymentDetails.slice(0, 20).map((d) => {
+          const type = ['readonly', 'text', 'image'].includes(d?.type) ? d.type : 'text';
+          return {
+            id: cleanText(d?.id || '', 60),
+            label: cleanText(d?.label || '', 120),
+            type,
+            value: type === 'image' ? cleanSafeUrl(d?.value || '') : cleanText(d?.value || '', 300)
+          };
+        }).filter((d) => d.label && d.value)
+      : [];
+
     const sanitizedOrder = {
       id: cleanText(req.body.id, 40) || undefined,
       date: cleanText(req.body.date, 40) || new Date().toLocaleDateString('ar-SA'),
@@ -932,12 +1084,26 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
         name: cleanCustomerName,
         phone: cleanPhone,
         email: cleanText(customer.email || req.user?.email || '', 120),
+        country: cleanCountry,
         city: cleanCity,
-        address: cleanAddress,
+        district: cleanDistrict,
+        address: cleanAddress || [cleanDistrict, cleanCity].filter(Boolean).join(' - '),
         paymentMethod: cleanText(customer.paymentMethod, 40) || 'cod',
-        paymentReference: cleanText(customer.paymentReference, 60)
+        paymentReference: cleanText(customer.paymentReference || '', 140),
+        paymentReceiptImage: cleanSafeUrl(customer.paymentReceiptImage || ''),
+        paymentDetails: rawPaymentDetails
       },
       items: verifiedItems,
+      orderGift: req.body.orderGift?.enabled && req.body.orderGift?.recipientName
+        ? {
+            enabled: true,
+            recipientName: cleanText(req.body.orderGift.recipientName, 100),
+            recipientPhone: cleanText(req.body.orderGift.recipientPhone, 30),
+            senderName: req.body.orderGift.hideSender ? '' : cleanText(req.body.orderGift.senderName, 100),
+            hideSender: Boolean(req.body.orderGift.hideSender),
+            message: cleanText(req.body.orderGift.message, 300)
+          }
+        : null,
       subtotal: summary.subtotal,
       discountAmount: summary.discountAmount,
       shippingCost: summary.shippingCost,
@@ -946,10 +1112,11 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
       total: summary.total,
       appliedCoupon: validCouponCode,
       notes: cleanText(req.body.notes, 300),
-      status: 'قيد التجهيز' // Always enforce initial order status server-side
+      status: 'قيد الانتظار' // Always enforce initial order status server-side
     };
 
     const newOrder = addOrder(sanitizedOrder);
+    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: newOrder.id, action: 'CREATE' });
     res.status(201).json(newOrder);
   } catch (err) {
     console.error('[API] POST /orders error:', err);
@@ -962,17 +1129,23 @@ app.patch('/api/orders/:id/status', requireAuth, (req, res) => {
     if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية تحديث حالة الطلبات' });
     }
-    const { status, shippingCost, approveShipping } = req.body;
-    const cleanStatus = status ? cleanText(status, 60) : undefined;
-    if (!cleanStatus && shippingCost === undefined && !approveShipping) {
+    const { status, shippingCost, approveShipping, archive } = req.body;
+    const rawCleanStatus = status ? cleanText(status, 60) : undefined;
+    const cleanStatus = rawCleanStatus ? normalizeOrderStatus(rawCleanStatus) : undefined;
+
+    if (cleanStatus && !ORDER_STATUS_OPTIONS.some((opt) => opt.value === cleanStatus)) {
+      return res.status(400).json({ error: 'حالة الطلب غير صالحة' });
+    }
+    if (!cleanStatus && shippingCost === undefined && !approveShipping && !archive) {
       return res.status(400).json({ error: 'حالة الطلب أو رسوم التوصيل مطلوبة' });
     }
     const updated = updateOrderStatus(req.params.id, cleanStatus, {
       shippingCost: shippingCost !== undefined && shippingCost !== null ? Number(shippingCost) : undefined,
-      approveShipping: Boolean(approveShipping)
+      approveShipping: Boolean(approveShipping),
+      archive: Boolean(archive)
     });
     if (!updated) return res.status(404).json({ error: 'الطلب غير موجود' });
-    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: updated.id });
+    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: updated.id, status: updated.status, isArchived: updated.isArchived });
     res.json(updated);
   } catch (err) {
     console.error('[API] PATCH /orders status error:', err);
@@ -980,18 +1153,25 @@ app.patch('/api/orders/:id/status', requireAuth, (req, res) => {
   }
 });
 
-app.delete('/api/orders/:id', requireAuth, (req, res) => {
+app.patch('/api/orders/:id/archive', requireAuth, (req, res) => {
   try {
     if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user)) {
-      return res.status(403).json({ error: 'ليس لديك صلاحية حذف الطلبات' });
+      return res.status(403).json({ error: 'ليس لديك صلاحية أرشفة الطلبات' });
     }
-    const deleted = deleteOrder(req.params.id);
-    if (!deleted) return res.status(404).json({ error: 'الطلب غير موجود' });
-    res.json({ success: true, message: 'تم حذف الطلب بنجاح' });
+    const archived = archiveOrder(req.params.id);
+    if (!archived) return res.status(404).json({ error: 'الطلب غير موجود' });
+    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: archived.id, status: archived.status, isArchived: true });
+    res.json(archived);
   } catch (err) {
-    console.error('[API] DELETE /orders error:', err);
-    res.status(500).json({ error: 'تعذر حذف الطلب' });
+    console.error('[API] PATCH /orders archive error:', err);
+    res.status(500).json({ error: 'تعذر أرشفة الطلب' });
   }
+});
+
+app.delete('/api/orders/:id', requireAuth, (req, res) => {
+  return res.status(403).json({
+    error: 'حذف الطلبات ممنوع نهائياً للحفاظ على السجلات؛ يرجى أرشفة الطلب وترحيله إلى منتهية بدلاً من الحذف.'
+  });
 });
 
 // ---------------- USERS & RBAC ----------------
@@ -1205,8 +1385,10 @@ app.post('/api/admin/auth-config/test-email', requireAuth, async (req, res) => {
     if (!isStrictEmail(targetEmail)) {
       return res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح لاستقبال رسالة الاختبار' });
     }
+    const db = loadDb();
     const transporter = getMailTransporter();
     await transporter.verify();
+    const mail = buildTestEmail(db.settings);
     await transporter.sendMail({
       from: `"${cfg.smtpFromName}" <${cfg.smtpUser}>`,
       to: targetEmail,
@@ -1368,6 +1550,7 @@ app.post('/api/auth/send-otp', otpLimiter, otpHourlyLimiter, async (req, res) =>
     const db = loadDb();
     const storeName = db.settings?.storeName || 'الحبيشي لماركات الأحذية';
     const transporter = getMailTransporter();
+    const mail = buildOtpEmail(db.settings, otpCode, Math.round(OTP_TTL_MS / 60000));
 
     await transporter.sendMail({
       from: `"${cfg.smtpFromName}" <${cfg.smtpUser}>`,
@@ -1478,6 +1661,106 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
   }
 });
 
+app.post('/api/auth/forgot-password', otpLimiter, otpHourlyLimiter, async (req, res) => {
+  try {
+    const rawId = cleanText(req.body?.identifier || req.body?.email || '', 120);
+    if (!rawId) {
+      return res.status(400).json({
+        success: false,
+        message: 'يرجى إدخال البريد الإلكتروني أو رقم الجوال المرتبط بحسابك'
+      });
+    }
+
+    const cfg = getRuntimeAuthConfig();
+    if (!cfg.smtpUser || !cfg.smtpPass) {
+      return res.status(503).json({
+        success: false,
+        message: 'خدمة إرسال البريد الإلكتروني غير مفعّلة حالياً. يرجى التواصل مع إدارة المتجر.'
+      });
+    }
+
+    const genericSuccess = {
+      success: true,
+      message: 'إذا كان هذا الحساب مسجلاً لدينا، فقد تم إرسال كلمة مرور مؤقتة إلى بريدك الإلكتروني الموثّق (صالحة لمدة 15 دقيقة).'
+    };
+
+    const userRecord = findAuthUserByIdentifier(rawId);
+    if (!userRecord || !userRecord.email || !isStrictEmail(userRecord.email)) {
+      return res.json(genericSuccess);
+    }
+
+    if (!checkAndRecordGlobalSmtpQuota(false)) {
+      return res.status(503).json({
+        success: false,
+        message: 'الخدمة مشغولة حالياً بسبب كثرة الطلبات، يرجى المحاولة بعد قليل'
+      });
+    }
+
+    const tempPassword = crypto.randomInt(100000, 1000000).toString();
+    const RESET_TTL_MS = 15 * 60 * 1000;
+    const expiresAt = Date.now() + RESET_TTL_MS;
+
+    const db = loadDb();
+    const transporter = getMailTransporter();
+    const mail = buildPasswordResetEmail(db.settings, {
+      userName: userRecord.name || '',
+      tempPassword,
+      ttlMinutes: 15
+    });
+
+    await transporter.sendMail({
+      from: `"${cfg.smtpFromName}" <${cfg.smtpUser}>`,
+      to: userRecord.email,
+      ...mail
+    });
+
+    checkAndRecordGlobalSmtpQuota(true);
+    setUserTempResetPassword(userRecord.id, tempPassword, expiresAt);
+
+    res.json(genericSuccess);
+  } catch (err) {
+    console.error('[API] POST /auth/forgot-password error:', err);
+    res.status(500).json({
+      success: false,
+      message: 'تعذر إرسال كلمة المرور المؤقتة عبر البريد حالياً'
+    });
+  }
+});
+
+app.post('/api/auth/set-new-password', requireAuth, (req, res) => {
+  try {
+    const newPassword = String(req.body?.newPassword || '').trim();
+    const confirmPassword = String(req.body?.confirmPassword || '').trim();
+
+    if (!newPassword || newPassword.length < 4 || newPassword.length > 64) {
+      return res.status(400).json({
+        success: false,
+        message: 'كلمة المرور الجديدة يجب أن تكون بين 4 و 64 خانة'
+      });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'كلمتا المرور غير متطابقتين'
+      });
+    }
+
+    const updatedUser = completePasswordReset(req.user.id, newPassword);
+    if (!updatedUser) {
+      return res.status(404).json({ success: false, message: 'الحساب غير موجود' });
+    }
+
+    res.json({
+      success: true,
+      user: updatedUser,
+      message: 'تم حفظ كلمة المرور الجديدة بنجاح! يمكنك الآن استخدامها في الدخول القادم.'
+    });
+  } catch (err) {
+    console.error('[API] POST /auth/set-new-password error:', err);
+    res.status(500).json({ success: false, message: 'تعذر تحديث كلمة المرور' });
+  }
+});
+
 app.post('/api/auth/login', (req, res) => {
   try {
     const { identifier, password } = req.body;
@@ -1492,26 +1775,48 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(401).json({ success: false, message: 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور' });
     }
 
-    const isPassValid = verifyPassword(cleanPass, userRecord.password);
+    let isPassValid = verifyPassword(cleanPass, userRecord.password);
+    let loggedInWithTemp = false;
+
+    if (!isPassValid) {
+      const tempHash = userRecord.resetTempPasswordHash;
+      const tempExpiry = Number(userRecord.resetTempPasswordExpiresAt) || 0;
+      const tempAttempts = Number(userRecord.resetTempPasswordAttempts) || 0;
+      if (tempHash && tempExpiry > Date.now() && tempAttempts < 5) {
+        if (verifyPassword(cleanPass, tempHash)) {
+          isPassValid = true;
+          loggedInWithTemp = true;
+        } else {
+          incrementUserTempResetAttempts(userRecord.id);
+        }
+      }
+    }
+
     if (!isPassValid) {
       return res.status(401).json({ success: false, message: 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور' });
     }
 
-    // Automatically upgrade any legacy plaintext password in DB to scrypt hash
-    if (!String(userRecord.password || '').startsWith('scrypt:')) {
-      upgradeUserPasswordHash(userRecord.id, cleanPass);
+    let finalSafeUser;
+    if (loggedInWithTemp) {
+      finalSafeUser = clearUserTempResetPassword(userRecord.id, true) || sanitizeUser({ ...userRecord, mustChangePassword: true });
+    } else {
+      // Automatically upgrade any legacy plaintext password in DB to scrypt hash
+      if (!String(userRecord.password || '').startsWith('scrypt:')) {
+        upgradeUserPasswordHash(userRecord.id, cleanPass);
+      }
+      finalSafeUser = sanitizeUser(userRecord);
     }
 
-    const safeUser = sanitizeUser(userRecord);
-    const token = signAuthToken(safeUser);
-    const isStaff = isStaffUser(safeUser);
+    const token = signAuthToken(finalSafeUser);
+    const isStaff = isStaffUser(finalSafeUser);
 
     res.json({
       success: true,
       token,
-      user: safeUser,
-      role: safeUser.role,
-      isStaff
+      user: finalSafeUser,
+      role: finalSafeUser.role,
+      isStaff,
+      mustChangePassword: Boolean(finalSafeUser.mustChangePassword)
     });
   } catch (err) {
     console.error('[API] POST /auth/login error:', err);
@@ -1658,7 +1963,8 @@ app.put('/api/settings', requireAuth, (req, res) => {
       'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'facebookWomensUrl', 'telegramUrl', 'youtubeUrl',
       'footerTrustBadgeText', 'showFooterImportantLinks', 'showFooterPaymentMethods',
       'taxNumber', 'commercialRegister', 'testimonialsSubtitle',
-      'enableCustomNameEmbroidery', 'taxRatePercent'
+      'enableCustomNameEmbroidery', 'taxRatePercent', 'paymentMethodsConfig',
+      'heroSlides', 'midBanner'
     ];
     const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'facebookWomensUrl', 'telegramUrl', 'youtubeUrl']);
     const colorKeySet = new Set(colorKeys);
@@ -1704,6 +2010,60 @@ app.put('/api/settings', requireAuth, (req, res) => {
                 isActive: c.isActive !== false
               };
             });
+        } else if (key === 'paymentMethodsConfig' && req.body.paymentMethodsConfig && typeof req.body.paymentMethodsConfig === 'object' && !Array.isArray(req.body.paymentMethodsConfig)) {
+          const cleanCfg = {};
+          let methodCount = 0;
+          for (const [rawMethodId, m] of Object.entries(req.body.paymentMethodsConfig)) {
+            if (methodCount >= 30) break;
+            if (!m || typeof m !== 'object' || !/^[a-z0-9_-]{2,50}$/i.test(rawMethodId)) continue;
+            const fields = Array.isArray(m.fields)
+              ? m.fields.slice(0, 20).map((f, idx) => {
+                  const type = ['readonly', 'text', 'image'].includes(f?.type) ? f.type : 'text';
+                  return {
+                    id: cleanText(f?.id || `pf-${rawMethodId}-${idx}`, 60),
+                    label: cleanText(f?.label || '', 120) || 'حقل دفع',
+                    type,
+                    value: type === 'readonly' ? cleanText(f?.value || '', 300) : '',
+                    placeholder: type === 'text' ? cleanText(f?.placeholder || '', 140) : '',
+                    required: type === 'readonly' ? false : Boolean(f?.required)
+                  };
+                })
+              : [];
+            cleanCfg[rawMethodId] = {
+              id: rawMethodId,
+              label: cleanText(m.label || '', 80),
+              logoUrl: cleanSafeUrl(m.logoUrl || ''),
+              isCustom: Boolean(m.isCustom),
+              enabled: m.enabled !== false,
+              fields
+            };
+            methodCount++;
+          }
+          safeSettings.paymentMethodsConfig = cleanCfg;
+        } else if (key === 'heroSlides' && Array.isArray(req.body.heroSlides)) {
+          safeSettings.heroSlides = req.body.heroSlides
+            .filter((s) => s && typeof s === 'object')
+            .slice(0, 12)
+            .map((s, idx) => ({
+              id: s.id ?? (Date.now() + idx),
+              badge: cleanText(s.badge || '', 120),
+              title: cleanText(s.title || '', 160),
+              subtitle: cleanText(s.subtitle || '', 320),
+              buttonText: cleanText(s.buttonText || 'تصفحي القسم', 60),
+              image: cleanSafeUrl(s.image || ''),
+              category: cleanText(s.category || 'all', 80)
+            }));
+        } else if (key === 'midBanner' && req.body.midBanner && typeof req.body.midBanner === 'object') {
+          const b = req.body.midBanner;
+          safeSettings.midBanner = {
+            enabled: b.enabled !== false,
+            badge: cleanText(b.badge || '', 120),
+            title: cleanText(b.title || '', 160),
+            subtitle: cleanText(b.subtitle || '', 320),
+            buttonText: cleanText(b.buttonText || 'تصفحي جميع المنتجات', 60),
+            image: cleanSafeUrl(b.image || ''),
+            category: cleanText(b.category || 'all', 80)
+          };
         } else {
           safeSettings[key] = req.body[key];
         }
@@ -1849,6 +2209,43 @@ app.delete('/api/reviews/:id', requireAuth, (req, res) => {
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `مسار API غير موجود: ${req.method} ${req.originalUrl}` });
 });
+
+// Production single-server static frontend serving (serves dist/ if built)
+const DIST_DIR = path.join(__dirname, '..', 'dist');
+const DIST_INDEX = path.join(DIST_DIR, 'index.html');
+if (fs.existsSync(DIST_INDEX)) {
+  app.use(express.static(DIST_DIR, { maxAge: '7d', index: false }));
+  // Express 5-safe SPA fallback for all non-API GET routes
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
+    res.sendFile(DIST_INDEX);
+  });
+}
+
+// Global error handler (never leaks stack traces to clients)
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err && err.message === 'Not allowed by CORS') {
+    return res.status(403).json({ error: 'مصدر الطلب غير مسموح به (CORS).' });
+  }
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'صيغة البيانات المرسلة (JSON) غير صالحة.' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'حجم البيانات المرسلة أكبر من الحد المسموح به.' });
+  }
+  console.error('[API] Unhandled error:', err?.message || err);
+  res.status(500).json({ error: 'حدث خطأ غير متوقع في الخادم.' });
+});
+
+// Graceful shutdown: flush any pending debounced DB write before exit
+const handleShutdown = () => {
+  try {
+    flushPendingSave();
+  } catch {}
+  process.exit(0);
+};
+process.on('SIGINT', handleShutdown);
+process.on('SIGTERM', handleShutdown);
 
 // Start Server
 app.listen(PORT, '0.0.0.0', () => {

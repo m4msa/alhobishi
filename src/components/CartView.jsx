@@ -17,6 +17,7 @@ import {
   FALLBACK_IMAGE,
   getColorBadgeBg
 } from '../utils/orderCalculations';
+import OrderGiftSection, { EMPTY_ORDER_GIFT } from './OrderGiftSection';
 
 export default function CartView({
   cartItems = [],
@@ -29,7 +30,9 @@ export default function CartView({
   onApplyCoupon,
   onRemoveCoupon,
   onReturnHome,
-  storeSettings = {}
+  storeSettings = {},
+  orderGift = EMPTY_ORDER_GIFT,
+  onChangeOrderGift
 }) {
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
@@ -114,14 +117,14 @@ export default function CartView({
           <div className="space-y-1.5">
             <h3 className="text-lg font-black text-slate-800">سلتك فارغة حالياً</h3>
             <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-              تصفح تشكيلة الحبيشي لماركات الأحذية الفاخرة وأضف ما يعجبك لإتمام طلبك بكل سهولة
+              تصفحي تشكيلة الحبيشي لماركات الأحذية الملكية وأضيفي ما يعجبك لتجهيز استقبال فاخر لصغيرك
             </p>
           </div>
           <div className="pt-2">
             <button
               type="button"
               onClick={onReturnHome}
-              className="bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-bold px-8 py-3 rounded-2xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
+              className="bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#d56b82] hover:to-amber-600 text-white font-bold px-8 py-3 rounded-2xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
             >
               <span>ابدأي التسوق الآن</span>
               <ArrowLeft className="w-4 h-4" />
@@ -140,10 +143,10 @@ export default function CartView({
                 <span className="text-slate-700 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#B45309]" />
                   {isFreeShipping ? (
-                    <span className="text-emerald-600 font-black">تهانينا! حصلت على شحن مجاني لكافة طلبك</span>
+                    <span className="text-emerald-600 font-black">تهانينا! حصلتِ على شحن مجاني لكافة طلبك</span>
                   ) : (
                     <span>
-                      أضف بقيمة{' '}
+                      أضيفي بقيمة{' '}
                       <strong className="text-[#B45309]">{remainingForFreeShipping} ر.ي</strong>{' '}
                       للحصول على شحن مجاني
                     </span>
@@ -161,7 +164,7 @@ export default function CartView({
             ) : (
             <div className="shipping-progress-box bg-white p-4 rounded-2xl border border-amber-100 shadow-xs text-xs font-bold text-slate-700 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#B45309] shrink-0" />
-              <span>رسوم التوصيل عند الاستلام، والدفع متاح عند الاستلام أو عبر جميع المحافظ اليمنية.</span>
+              <span>يتم تحديد رسوم التوصيل وإبلاغك بها فور موافقة الإدارة على طلبك.</span>
             </div>
             )}
 
@@ -219,7 +222,21 @@ export default function CartView({
                         )}
                         {item.customBabyName && (
                           <span className="bg-amber-50 text-amber-800 border border-amber-200/60 px-2 py-0.5 rounded-md font-bold">
-                            التخصيص/الإهداء: "{item.customBabyName}"
+                            التطريز: "{item.customBabyName}"
+                          </span>
+                        )}
+                        {Array.isArray(item.selectedAddons) && item.selectedAddons.map((addon, aIdx) => (
+                          <span
+                            key={addon.id || aIdx}
+                            className="pinner-addons-summary px-2 py-0.5 rounded-md font-bold"
+                          >
+                            + {addon.name}{Number(addon.price) > 0 ? ` (+${addon.price} ر.ي)` : ''}
+                          </span>
+                        ))}
+                        {item.isGift && item.giftDetails && (
+                          <span className="pinner-addons-summary px-2 py-0.5 rounded-md font-extrabold">
+                            🎁 هدية إلى: {item.giftDetails.recipientName}
+                            {Number(item.giftDetails.giftPrice) > 0 ? ` (+${item.giftDetails.giftPrice} ر.ي)` : ''}
                           </span>
                         )}
                       </div>
@@ -311,7 +328,7 @@ export default function CartView({
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      placeholder="أدخل كود الخصم (مثال: GOLD20)"
+                      placeholder="ادخلي كود الخصم (مثال: FIRST10)"
                       value={couponInput}
                       onChange={(e) => {
                         setCouponInput(e.target.value);
@@ -321,7 +338,7 @@ export default function CartView({
                     />
                     <button
                       type="submit"
-                      className="coupon-apply-btn bg-[#B45309] hover:bg-[#92400E] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95"
+                      className="coupon-apply-btn bg-[#B45309] hover:bg-[#d56b82] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95"
                     >
                       تطبيق
                     </button>
@@ -335,6 +352,14 @@ export default function CartView({
                 </form>
               )}
             </div>
+
+            {/* Order-Level Gift Box (Send Entire Cart as One Gift) */}
+            <OrderGiftSection
+              orderGift={orderGift}
+              onChange={onChangeOrderGift}
+              itemsCount={safeCart.length}
+              compact={false}
+            />
 
             {/* Total Summary Card */}
             <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
@@ -359,7 +384,7 @@ export default function CartView({
                   <span>الشحن والتوصيل</span>
                   <span className="font-bold text-slate-900">
                     {shippingPendingApproval ? (
-                      <span className="text-amber-700 font-bold">عند الاستلام</span>
+                      <span className="text-amber-700 font-bold">يُحدد بعد موافقة الإدارة</span>
                     ) : shippingCost === 0 ? (
                       <span className="text-emerald-600 font-black">مجاني</span>
                     ) : (

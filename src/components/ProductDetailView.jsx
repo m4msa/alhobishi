@@ -22,14 +22,19 @@ import {
   User,
   ThumbsUp,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Gift
 } from 'lucide-react';
 import ProductCard from './ProductCard';
 import CustomEmbroideryForm from './CustomEmbroideryForm';
+import ProductAddonsSelector from './ProductAddonsSelector';
+import SendGiftModal from './SendGiftModal';
 import { 
   buildProductMediaItems, 
   normalizeProductColors, 
   normalizeProductSizes,
+  normalizeProductAddons,
+  calculateAddonsTotal,
   DEFAULT_SIZES, 
   THREAD_COLORS, 
   calculateDiscountPercent, 
@@ -43,7 +48,7 @@ import { useProductMediaGallery } from '../hooks/useProductMediaGallery';
  * featuring interactive media gallery with video controls and zoom lens,
  * dynamic embroidery configuration, related products grid, and checkout actions.
  */
-function ProductDetailView({
+function ProductDetailViewContent({
   product,
   onAddToCart,
   onDirectCheckout,
@@ -60,10 +65,9 @@ function ProductDetailView({
   onAddReview = () => {},
   currentUser = null
 }) {
-  if (!product) return null;
 
   const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
-  const whatsappNumber = storeSettings?.whatsappNumber || '967777711082';
+  const whatsappNumber = storeSettings?.whatsappNumber || '967775302137';
 
   // 1. Build unified media items
   const mediaItems = useMemo(() => buildProductMediaItems(product), [product]);
@@ -97,9 +101,14 @@ function ProductDetailView({
     return normalizeProductColors(product.availableColors);
   }, [product.availableColors]);
 
+  const addons = useMemo(() => {
+    return normalizeProductAddons(product.addonOptions);
+  }, [product.addonOptions]);
+
   // 4. Form states
   const [selectedSize, setSelectedSize] = useState(sizes[0]?.name || '');
   const [selectedColor, setSelectedColor] = useState(colors[0]?.name || '');
+  const [selectedAddons, setSelectedAddons] = useState([]);
   const [customBabyName, setCustomBabyName] = useState('');
   const [nameLanguage, setNameLanguage] = useState('ar');
   const [threadColor, setThreadColor] = useState(THREAD_COLORS[0]);
@@ -109,6 +118,7 @@ function ProductDetailView({
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isGiftModalOpen, setIsGiftModalOpen] = useState(false);
 
   // Optional image flipping handlers
   const handleSelectColorOption = (colorObj) => {
@@ -134,15 +144,28 @@ function ProductDetailView({
     if (!sizeObj) return;
     const sName = typeof sizeObj === 'string' ? sizeObj : sizeObj.name;
     setSelectedSize(sName);
-    if (typeof sizeObj === 'object' && (sizeObj.imageUrl || typeof sizeObj.imageIndex === 'number')) {
+
+    // If this size is linked to a specific product color, auto-select that color too
+    let linkedColorObj = null;
+    if (typeof sizeObj === 'object' && sizeObj.linkedColorName) {
+      linkedColorObj = colors.find((c) => c.name === sizeObj.linkedColorName) || null;
+      setSelectedColor(linkedColorObj ? linkedColorObj.name : sizeObj.linkedColorName);
+    }
+
+    const imgIndex = typeof sizeObj === 'object' && typeof sizeObj.imageIndex === 'number'
+      ? sizeObj.imageIndex
+      : (typeof linkedColorObj?.imageIndex === 'number' ? linkedColorObj.imageIndex : null);
+    const imgUrl = (typeof sizeObj === 'object' && sizeObj.imageUrl) || linkedColorObj?.imageUrl || null;
+
+    if (imgUrl || typeof imgIndex === 'number') {
       let targetIdx = -1;
-      if (typeof sizeObj.imageIndex === 'number' && sizeObj.imageIndex >= 0) {
-        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.originalIndex === sizeObj.imageIndex);
-        if (targetIdx === -1 && sizeObj.imageIndex < mediaItems.length) {
-          targetIdx = sizeObj.imageIndex;
+      if (typeof imgIndex === 'number' && imgIndex >= 0) {
+        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.originalIndex === imgIndex);
+        if (targetIdx === -1 && imgIndex < mediaItems.length) {
+          targetIdx = imgIndex;
         }
-      } else if (sizeObj.imageUrl) {
-        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.url === sizeObj.imageUrl);
+      } else if (imgUrl) {
+        targetIdx = mediaItems.findIndex(m => m.type === 'image' && m.url === imgUrl);
       }
       if (targetIdx !== -1) {
         handleSelectMedia(targetIdx);
@@ -154,6 +177,7 @@ function ProductDetailView({
   useEffect(() => {
     setSelectedSize(sizes[0]?.name || '');
     setSelectedColor(colors[0]?.name || '');
+    setSelectedAddons([]);
     setCustomBabyName('');
     setNameLanguage('ar');
     setThreadColor(THREAD_COLORS[0]);
@@ -165,11 +189,17 @@ function ProductDetailView({
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [product.id, sizes, colors]);
 
+  const basePrice = Math.max(0, Number(product.price) || 0);
+  const addonsTotal = useMemo(() => calculateAddonsTotal(selectedAddons), [selectedAddons]);
+  const effectiveUnitPrice = Math.round((basePrice + addonsTotal) * 100) / 100;
+  const allowGift = product.allowGift !== false;
+  const productGiftPrice = Math.max(0, Number(product.giftPrice) || 0);
+
   const categoryObj = useMemo(() => {
     return categories.find((c) => c.id === product.category);
   }, [categories, product.category]);
 
-  const categoryName = categoryObj?.name || 'الأحذية الفاخرة';
+  const categoryName = categoryObj?.name || 'مستلزمات الأطفال';
   const discountPercent = calculateDiscountPercent(product.originalPrice, product.price);
 
   // Related products from the same category (available only)
@@ -189,6 +219,10 @@ function ProductDetailView({
 
     return {
       ...product,
+      basePrice,
+      price: effectiveUnitPrice,
+      addonsTotal,
+      selectedAddons: selectedAddons.length > 0 ? selectedAddons : undefined,
       image: primaryImg,
       selectedSize: selectedSize || undefined,
       selectedColor: selectedColor || undefined,
@@ -213,6 +247,39 @@ function ProductDetailView({
 
   const handleDirectBuy = () => {
     const payload = getCustomizedPayload();
+    if (onDirectCheckout) {
+      onDirectCheckout(payload, quantity, payload);
+    } else if (onAddToCart) {
+      onAddToCart(payload, quantity, payload);
+    }
+  };
+
+  const buildGiftCartPayload = (giftDetails) => {
+    const basePayload = getCustomizedPayload();
+    const extraGiftPrice = Math.max(0, Number(giftDetails?.giftPrice ?? productGiftPrice) || 0);
+    return {
+      ...basePayload,
+      isGift: true,
+      giftDetails: {
+        ...giftDetails,
+        giftPrice: extraGiftPrice
+      },
+      giftPrice: extraGiftPrice,
+      price: Math.round((basePayload.price + extraGiftPrice) * 100) / 100
+    };
+  };
+
+  const handleGiftAddToCart = (giftDetails) => {
+    const payload = buildGiftCartPayload(giftDetails);
+    if (onAddToCart) {
+      onAddToCart(payload, quantity, payload);
+      setAdded(true);
+      setTimeout(() => setAdded(false), 2400);
+    }
+  };
+
+  const handleGiftDirectBuy = (giftDetails) => {
+    const payload = buildGiftCartPayload(giftDetails);
     if (onDirectCheckout) {
       onDirectCheckout(payload, quantity, payload);
     } else if (onAddToCart) {
@@ -459,8 +526,14 @@ function ProductDetailView({
                   </div>
                 </div>
               ) : (
-                /* High-Res Image with Smooth Magnifier Zoom */
-                <div className="w-full h-full overflow-hidden flex items-center justify-center">
+                /* High-Res Image with Ambient Soft Fill & Smooth Magnifier Zoom */
+                <div className="relative w-full h-full overflow-hidden flex items-center justify-center bg-slate-50">
+                  <img
+                    src={currentMedia.url}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-35 pointer-events-none select-none"
+                  />
                   <img
                     src={currentMedia.url}
                     alt={product.name}
@@ -470,7 +543,7 @@ function ProductDetailView({
                       transform: isZoomed ? 'scale(2.2)' : 'scale(1)',
                       transition: isZoomed ? 'transform 0.05s ease-out' : 'transform 0.3s ease-out'
                     }}
-                    className="w-full h-full object-contain pointer-events-none will-change-transform"
+                    className="relative z-10 w-full h-full object-contain pointer-events-none will-change-transform"
                   />
                 </div>
               )}
@@ -568,19 +641,26 @@ function ProductDetailView({
               </h1>
 
               {/* Pricing Box */}
-              <div className="pinner-price-box bg-gradient-to-r from-amber-50/70 via-yellow-50/40 to-amber-50/70 p-4 rounded-2xl border border-amber-100 flex flex-wrap items-baseline justify-between gap-3">
-                <div className="flex items-baseline gap-3">
-                  <span className="pinner-price text-3xl sm:text-4xl font-black text-[#B45309]">
-                    {product.price} <span className="text-base font-bold text-slate-700">ر.ي</span>
-                  </span>
-                  {product.originalPrice && (
-                    <span className="price-old text-base text-slate-400 line-through">
-                      {product.originalPrice} ر.ي
+              <div className="pinner-price-box bg-gradient-to-r from-amber-50/60 via-amber-50/30 to-amber-50/60 p-4 rounded-2xl border border-amber-100 flex flex-wrap items-baseline justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-baseline gap-3">
+                    <span className="pinner-price text-3xl sm:text-4xl font-black text-[#B45309]">
+                      {effectiveUnitPrice} <span className="text-base font-bold text-slate-700">ر.ي</span>
                     </span>
-                  )}
-                  {discountPercent > 0 && (
-                    <span className="badge-discount text-xs font-black bg-rose-500 text-white px-2.5 py-0.5 rounded-full shadow-xs">
-                      وفر {discountPercent}%
+                    {product.originalPrice && (
+                      <span className="price-old text-base text-slate-400 line-through">
+                        {Math.round((Number(product.originalPrice) + addonsTotal) * 100) / 100} ر.ي
+                      </span>
+                    )}
+                    {discountPercent > 0 && (
+                      <span className="badge-discount text-xs font-black bg-rose-500 text-white px-2.5 py-0.5 rounded-full shadow-xs">
+                        وفر {discountPercent}%
+                      </span>
+                    )}
+                  </div>
+                  {addonsTotal > 0 && (
+                    <span className="text-[11px] font-bold text-slate-500">
+                      السعر الأساسي: {basePrice} ر.ي + الإضافات المختارة: +{addonsTotal} ر.ي
                     </span>
                   )}
                 </div>
@@ -649,13 +729,14 @@ function ProductDetailView({
                         );
                       }
 
-                      // 2. Name with Color Accent (الاسم مع اللون)
+                      // 2. Name with Linked Color (الاسم مع اللون المرتبط)
                       if (s.type === 'color') {
                         return (
                           <button
                             key={s.id || s.name}
                             type="button"
                             onClick={() => handleSelectSizeOption(s)}
+                            title={s.linkedColorName ? `مرتبط باللون: ${s.linkedColorName}` : s.name}
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                               isSelected
                                 ? 'pinner-opt-selected bg-slate-900 text-white border-slate-900 shadow-xs scale-105'
@@ -663,10 +744,15 @@ function ProductDetailView({
                             }`}
                           >
                             <span 
-                              className="w-2.5 h-2.5 rounded-full inline-block border border-white/20 shrink-0" 
-                              style={{ backgroundColor: s.hex || '#6366F1' }}
+                              className={`w-2.5 h-2.5 rounded-full inline-block border border-black/15 shrink-0 ${!s.hex && s.linkedColorBg ? s.linkedColorBg : ''}`}
+                              style={{ backgroundColor: s.hex || (!s.linkedColorBg ? '#6366F1' : undefined) }}
                             />
                             <span>{s.name}</span>
+                            {s.linkedColorName && (
+                              <span className={`text-[10px] font-medium ${isSelected ? 'opacity-85' : 'text-slate-400'}`}>
+                                ({s.linkedColorName})
+                              </span>
+                            )}
                           </button>
                         );
                       }
@@ -791,6 +877,16 @@ function ProductDetailView({
                 </div>
               )}
 
+              {/* Unlimited Theme-Aware Product Add-on Checkboxes */}
+              {addons.length > 0 && (
+                <ProductAddonsSelector
+                  addons={addons}
+                  selectedAddons={selectedAddons}
+                  onToggleAddon={setSelectedAddons}
+                  compact={false}
+                />
+              )}
+
             </div>
 
             {/* Quantity & Action Buttons */}
@@ -802,14 +898,14 @@ function ProductDetailView({
                 </div>
               ) : (
               <>
-              <div className="flex items-center gap-3">
-                
-                {/* Quantity Stepper */}
+              {/* Quantity Row */}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-700">الكمية:</span>
                 <div className="flex items-center border border-slate-200 rounded-2xl bg-slate-50 p-1">
                   <button
                     type="button"
                     onClick={() => setQuantity(q => Math.max(1, q - 1))}
-                    className="w-10 h-10 rounded-xl bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-base shadow-2xs transition-colors cursor-pointer"
+                    className="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-base shadow-2xs transition-colors cursor-pointer"
                   >
                     -
                   </button>
@@ -819,35 +915,52 @@ function ProductDetailView({
                   <button
                     type="button"
                     onClick={() => setQuantity(q => q + 1)}
-                    className="w-10 h-10 rounded-xl bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-base shadow-2xs transition-colors cursor-pointer"
+                    className="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-base shadow-2xs transition-colors cursor-pointer"
                   >
                     +
                   </button>
                 </div>
+              </div>
 
+              {/* Side-by-side Primary Action Row: Add to Cart + Send as Gift */}
+              <div className={`grid gap-2.5 ${allowGift ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 {/* Add to Cart Button */}
                 <button
                   type="button"
                   onClick={handleAdd}
-                  className={`flex-1 py-3.5 px-6 rounded-2xl text-xs sm:text-sm font-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-md cursor-pointer ${
+                  className={`w-full py-3.5 px-3 sm:px-5 rounded-2xl text-xs sm:text-sm font-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-md cursor-pointer ${
                     added
                       ? 'pinner-added-btn bg-emerald-600 text-white shadow-emerald-200'
-                      : 'pinner-add-cart-btn bg-[#B45309] hover:bg-[#92400E] text-white shadow-amber-200'
+                      : 'pinner-add-cart-btn bg-[#B45309] hover:bg-[#d46b82] text-white shadow-amber-200'
                   }`}
                 >
                   {added ? (
                     <>
-                      <Check className="w-5 h-5 stroke-[2.5]" />
-                      <span>تمت الإضافة للسلة بنجاح</span>
+                      <Check className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5] shrink-0" />
+                      <span>تمت الإضافة للسلة</span>
                     </>
                   ) : (
                     <>
-                      <ShoppingBag className="w-5 h-5 stroke-[2]" />
-                      <span>إضافة للسلة ({product.price * quantity} ر.ي)</span>
+                      <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2] shrink-0" />
+                      <span className="truncate">إضافة للسلة ({Math.round(effectiveUnitPrice * quantity * 100) / 100} ر.ي)</span>
                     </>
                   )}
                 </button>
 
+                {/* Send as Gift Button (Adjacent & Theme-Colored) */}
+                {allowGift && (
+                  <button
+                    type="button"
+                    onClick={() => setIsGiftModalOpen(true)}
+                    className="pinner-gift-outline-btn w-full py-3.5 px-3 sm:px-5 rounded-2xl border-2 text-xs sm:text-sm font-black transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 shadow-xs hover:shadow-md cursor-pointer"
+                    title="أرسل هذا المنتج كهدية تسعد أحبابك بخطوات بسيطة"
+                  >
+                    <Gift className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2] shrink-0" />
+                    <span className="truncate">
+                      أرسل كهدية{productGiftPrice > 0 ? ` (+${productGiftPrice} ر.ي)` : ''}
+                    </span>
+                  </button>
+                )}
               </div>
 
               {/* Direct Checkout & WhatsApp Inquiry */}
@@ -862,7 +975,7 @@ function ProductDetailView({
                 </button>
 
                 <a
-                  href={`https://wa.me/${String(whatsappNumber).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً متجر ${storeName}، أود الاستفسار عن منتج: ${product.name} (السعر: ${product.price} ر.ي)`)}`}
+                  href={`https://wa.me/${String(whatsappNumber).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً متجر ${storeName}، أود الاستفسار عن منتج: ${product.name}${selectedAddons.length > 0 ? ` (الإضافات: ${selectedAddons.map(a => a.name).join('، ')})` : ''} (السعر: ${effectiveUnitPrice} ر.ي)`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="pinner-whatsapp-btn w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
@@ -881,16 +994,16 @@ function ProductDetailView({
               <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <Truck className="w-5 h-5 text-[#B45309]" />
                 <span className="font-bold text-slate-700">شحن سريع</span>
-                <span className="text-[10px] text-slate-400">توصيل 1-4 أيام</span>
+                <span className="text-[10px] text-slate-400">توصيل 2-4 أيام</span>
               </div>
               <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                <span className="font-bold text-slate-700">أصالة مضمونة 100%</span>
-                <span className="text-[10px] text-slate-400">جلود وخامات فاخرة</span>
+                <span className="font-bold text-slate-700">قطن أصلي 100%</span>
+                <span className="text-[10px] text-slate-400">آمن على بشرة الرضيع</span>
               </div>
               <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <RefreshCw className="w-5 h-5 text-sky-600" />
-                <span className="font-bold text-slate-700">استبدال ميسر</span>
+                <span className="font-bold text-slate-700">استرجاع ميسر</span>
                 <span className="text-[10px] text-slate-400">خلال 7 أيام</span>
               </div>
             </div>
@@ -938,6 +1051,18 @@ function ProductDetailView({
 
       </div>
 
+      {/* Send Gift Interactive Modal */}
+      <SendGiftModal
+        isOpen={isGiftModalOpen}
+        onClose={() => setIsGiftModalOpen(false)}
+        productName={product.name}
+        unitPrice={effectiveUnitPrice}
+        giftPrice={productGiftPrice}
+        quantity={quantity}
+        onConfirmAddToCart={handleGiftAddToCart}
+        onConfirmDirectBuy={handleGiftDirectBuy}
+      />
+
       {/* 4.5. Customer Reviews & Ratings Section (تقييمات وآراء العملاء) */}
       <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-100 pb-4">
@@ -949,7 +1074,7 @@ function ProductDetailView({
               </h2>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              آراء وملاحظات موثقة من عملاء متجر الحبيشي لماركات الأحذية.
+              آراء وملاحظات موثقة من أمهات وعائلات اشتروا هذا المنتج الفاخر.
             </p>
           </div>
 
@@ -1131,7 +1256,7 @@ function ProductDetailView({
                   <input
                     type="text"
                     required
-                    placeholder="مثال: وضاح الحميري / أروى الأصبحي"
+                    placeholder="مثال: أم راكان / سارة العتيبي"
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-[#B45309]"
@@ -1161,7 +1286,7 @@ function ProductDetailView({
                   required
                   rows={3}
                   maxLength={500}
-                  placeholder="كيف كانت جودة الجلد والخامة، راحة المقاس، الفخامة، وسرعة التوصيل؟ شاركنا رأيك بكل أمانة..."
+                  placeholder="كيف كانت جودة القماش، التطريز، المقاس، وسرعة التوصيل؟ شاركنا رأيك بكل أمانة..."
                   value={reviewerComment}
                   onChange={(e) => setReviewerComment(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs font-medium outline-none focus:border-[#B45309] resize-none leading-relaxed"
@@ -1172,7 +1297,7 @@ function ProductDetailView({
               <button
                 type="submit"
                 disabled={isSubmittingReview}
-                className="w-full sm:w-auto px-6 py-3 bg-[#B45309] hover:bg-[#92400E] text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto px-6 py-3 bg-[#B45309] hover:bg-[#d06b82] text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 <span>{isSubmittingReview ? 'جارٍ الإرسال...' : 'إرسال التقييم'}</span>
@@ -1223,6 +1348,11 @@ function ProductDetailView({
 
     </div>
   );
+}
+
+function ProductDetailView(props) {
+  if (!props.product) return null;
+  return <ProductDetailViewContent {...props} />;
 }
 
 export default memo(ProductDetailView);

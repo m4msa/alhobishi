@@ -37,29 +37,29 @@ export default function Header({
     <header 
       className="storefront-header fixed top-0 inset-x-0 z-50 bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#B45309] text-white backdrop-blur-md border-b border-amber-300/50 shadow-md transition-all w-full"
     >
-      <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="w-full max-w-[1600px] mx-auto px-2.5 sm:px-6 lg:px-8">
         
         {/* Main Navbar Row (3-Column balanced layout) */}
-        <div className="flex items-center justify-between h-16 sm:h-20 gap-2">
+        <div className="flex items-center justify-between h-12 sm:h-20 gap-1.5 sm:gap-2">
           
           {/* 1. جهة اليمين (RTL Start): زر القائمة (3 خطوط) بيمين اسم الموقع + اسم الموقع */}
-          <div className="flex items-center gap-2 sm:gap-3.5 shrink-0 flex-1 justify-start">
+          <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0 flex-1 justify-start min-w-0">
             <button
               type="button"
               onClick={onOpenMenu}
-              className="p-2 sm:p-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-xs transition-all active:scale-95 flex items-center justify-center shadow-xs cursor-pointer group"
+              className="p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-xs transition-all active:scale-95 flex items-center justify-center shadow-xs cursor-pointer group shrink-0"
               title="القائمة وجميع الأقسام"
               aria-label="القائمة وجميع الأقسام"
             >
-              <Menu className="w-5 h-5 sm:w-6 sm:h-6 text-white group-hover:scale-110 transition-transform" />
+              <Menu className="w-4 h-4 sm:w-6 sm:h-6 text-white group-hover:scale-110 transition-transform" />
             </button>
 
             <div 
               onClick={onLogoClick || (() => setIsAdminView(false))}
-              className="hidden md:flex items-center cursor-pointer select-none py-1"
+              className="flex items-center cursor-pointer select-none py-0.5 sm:py-1 min-w-0"
               title={`الرئيسية - ${storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}`}
             >
-              <span className="font-black text-white text-lg lg:text-2xl tracking-tight drop-shadow-sm hover:opacity-95 transition-opacity">
+              <span className="font-black text-white text-xs sm:text-2xl tracking-tight drop-shadow-sm hover:opacity-95 transition-opacity truncate whitespace-nowrap">
                 {storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}
               </span>
             </div>
@@ -68,21 +68,20 @@ export default function Header({
           {/* 2. المنتصف: الشعار الرسمي المعتمد للمتجر في المنتصف تماماً */}
           <div 
             onClick={onLogoClick || (() => setIsAdminView(false))}
-            className="flex items-center justify-center cursor-pointer select-none py-1 group shrink-0"
+            className="flex items-center justify-center cursor-pointer select-none py-0.5 sm:py-1 group shrink-0"
             title={storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}
           >
             <img 
               src={storeSettings?.logoUrl || '/logo.png'} 
               alt={storeSettings?.storeName || 'الحبيشي لماركات الأحذية'} 
-              width="210"
-              height="78"
-              style={{ filter: 'drop-shadow(0 0 8px rgba(255, 251, 235, 0.45)) drop-shadow(0 1px 2px rgba(255, 255, 255, 0.35))' }}
-              className="h-14 sm:h-16 md:h-20 w-auto max-w-[155px] sm:max-w-[210px] object-contain transition-transform duration-300 group-hover:scale-105" 
+              width="170"
+              height="80"
+              className="h-10 sm:h-18 md:h-20 w-auto max-w-[96px] sm:max-w-[170px] object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-105" 
             />
           </div>
 
           {/* 3. جهة اليسار (RTL End): أزرار التحكم والقائمة */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 flex-1 justify-end">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 flex-1 justify-end">
 
             {/* زر المفضلة (يظهر على شاشات الكمبيوتر والتابلت مع العداد) */}
             <button
@@ -104,13 +103,13 @@ export default function Header({
             <button
               type="button"
               onClick={onOpenCart}
-              className="flex relative p-2 sm:p-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-xs transition-all active:scale-95 items-center justify-center shadow-xs cursor-pointer"
+              className="flex relative p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-xs transition-all active:scale-95 items-center justify-center shadow-xs cursor-pointer"
               title="سلة المشتريات"
               aria-label="سلة المشتريات"
             >
-              <ShoppingBag className="w-5 h-5 text-white" />
+              <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               {cartCount > 0 && (
-                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#B45309] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#B45309] text-[9px] sm:text-[10px] font-black w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center shadow-xs">
                   {cartCount}
                 </span>
               )}
@@ -136,7 +135,7 @@ export default function Header({
             <button
               type="button"
               onClick={handleToggleSearch}
-              className={`p-2 sm:p-2.5 rounded-2xl border transition-all active:scale-95 flex items-center justify-center shadow-xs backdrop-blur-xs ${
+              className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all active:scale-95 flex items-center justify-center shadow-xs backdrop-blur-xs ${
                 searchOpen || searchTerm
                   ? 'storefront-header-badge bg-white text-[#B45309] border-white shadow-sm'
                   : 'bg-white/20 hover:bg-white/30 text-white border-white/30'
@@ -144,7 +143,7 @@ export default function Header({
               title="البحث عن منتج"
               aria-label="البحث"
             >
-              {searchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
+              {searchOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Search className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
 
           </div>
@@ -180,8 +179,8 @@ export default function Header({
       </div>
 
       {/* Welcome / Announcement Bar */}
-      <div className="storefront-announcement bg-black/10 text-white text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium flex items-center justify-center gap-2 border-t border-white/15">
-        <Sparkles className="w-3.5 h-3.5 text-yellow-200 shrink-0" />
+      <div className="storefront-announcement bg-black/10 text-white text-[9.5px] sm:text-xs py-1 sm:py-1.5 px-2 sm:px-3 text-center font-medium flex items-center justify-center gap-1.5 sm:gap-2 border-t border-white/15">
+        <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-200 shrink-0" />
         <span className="truncate">
           {storeSettings?.announcementText || 'شحن سريع لجميع المناطق | استخدم كود GOLD20 لخصم 20% على الماركات المختارة'}
         </span>

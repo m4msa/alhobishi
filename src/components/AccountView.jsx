@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   User, Mail, Phone, MapPin, Lock, ShoppingBag, Heart, ShieldCheck, 
   LogOut, CheckCircle2, AlertCircle, ArrowRight, Check, ChevronLeft, 
-  MessageCircle, Save, Sparkles, KeyRound, Eye, EyeOff 
+  MessageCircle, Save, Sparkles, KeyRound, Eye, EyeOff, FileText, Printer, X
 } from 'lucide-react';
 import { 
   sanitizeString, 
@@ -12,17 +13,51 @@ import {
   validatePhone, 
   safeOpenExternal 
 } from '../utils/security';
-import { ARAB_COUNTRIES_GOVERNORATES, getGovernoratesForCountry } from '../data/arabCountries';
-import { getPaymentMethodLabel } from '../utils/orderCalculations';
+import {
+  ARAB_COUNTRIES_GOVERNORATES,
+  getCountryMeta,
+  getGovernoratesForCountry,
+  getDialCodeForCountry,
+  formatInternationalPhone,
+  isValidInternationalPhone
+} from '../data/arabCountries';
+import {
+  getOrderStatusMeta,
+  isOrderArchived,
+  normalizePhoneDigits,
+  getOrderDate,
+  escapeHtml,
+  formatOrderItemDetails
+} from '../utils/orderStatuses';
+import { getPaymentMethodLabel } from '../utils/paymentMethods';
+import api from '../services/api';
 
 const SAUDI_CITIES = [
-  'صنعاء', 'عدن', 'تعز', 'إب',
-  'الحديدة', 'حضرموت (المكلا)', 'سيئون', 'ذمار',
-  'مأرب', 'شبوة', 'لحج', 'أبين',
-  'الضالع', 'البيضاء', 'حجة', 'صعدة', 'عمران', 'صنعاء', 'جدة', 'مدينة أخرى'
+  'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 
+  'الدمام', 'الخبر', 'الظهران', 'الأحساء', 
+  'الطائف', 'القصيم (بريدة/عنيزة)', 'تبوك', 'أبها', 
+  'خميس مشيط', 'جازان', 'نجران', 'حائل', 'الجبيل', 'ينبع', 'مدينة أخرى'
 ];
 
-const REGISTER_DRAFT_KEY = 'hubaishi_register_draft_v1';
+const REGISTER_DRAFT_KEY = 'angel_register_draft_v1';
+
+const formatShortNationalAddress = (raw) => {
+  const normalized = String(raw || '')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .toUpperCase();
+  let letters = '';
+  let digits = '';
+  for (const ch of normalized) {
+    if (letters.length < 4) {
+      if (/[A-Z]/.test(ch)) letters += ch;
+    } else if (digits.length < 4) {
+      if (/[0-9]/.test(ch)) digits += ch;
+    }
+  }
+  return letters + digits;
+};
+
+const isValidShortNationalAddress = (val) => /^[A-Z]{4}[0-9]{4}$/.test(String(val || '').trim());
 
 const COMMON_EMAIL_DOMAIN_TYPOS = {
   'gmai.csom': 'gmail.com',
@@ -70,13 +105,14 @@ export default function AccountView({
   onGoToAdmin = () => {},
   isAdminLoggedIn = false,
   storeSettings = {},
-  isPendingCheckout = false
+  isPendingCheckout = false,
+  onPasswordChanged = () => {}
 }) {
-  // If not logged in: 'login' | 'register'
+  // If not logged in: 'login' | 'register' | 'forgot'
   const [authMode, setAuthMode] = useState(() => {
     const draft = loadRegisterDraft();
     if (isPendingCheckout) return 'register';
-    return draft?.authMode || 'login';
+    return draft?.authMode === 'forgot' ? 'login' : (draft?.authMode || 'login');
   });
 
   useEffect(() => {
@@ -93,6 +129,18 @@ export default function AccountView({
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+
+  // Forgot password & forced password reset states (always before early returns)
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [forgotSuccess, setForgotSuccess] = useState('');
+  const [isForgotSubmitting, setIsForgotSubmitting] = useState(false);
+
+  const [newPasswordValue, setNewPasswordValue] = useState('');
+  const [confirmNewPasswordValue, setConfirmNewPasswordValue] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [newPasswordError, setNewPasswordError] = useState('');
+  const [isSavingNewPassword, setIsSavingNewPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Register form state (persisted in sessionStorage so switching to email app never loses progress)
@@ -100,18 +148,18 @@ export default function AccountView({
     const draft = loadRegisterDraft();
     if (draft?.registerData) {
       return {
-        country: draft.registerData.country || 'اليمن',
+        country: draft.registerData.country || 'السعودية',
         district: draft.registerData.district || '',
         ...draft.registerData,
-        address: sanitizeString(draft.registerData.address || '', 200)
+        address: formatShortNationalAddress(draft.registerData.address)
       };
     }
     return {
       name: '',
       phone: '',
       email: '',
-      country: 'اليمن',
-      city: 'صنعاء',
+      country: 'السعودية',
+      city: 'الرياض',
       district: '',
       address: '',
       deliveryNotes: '',
@@ -134,7 +182,7 @@ export default function AccountView({
   const googleBtnRef = useRef(null);
 
   useEffect(() => {
-    if (currentUser) return;
+    if (currentUser || authMode === 'forgot') return;
     try {
       sessionStorage.setItem(REGISTER_DRAFT_KEY, JSON.stringify({
         authMode,
@@ -224,8 +272,8 @@ export default function AccountView({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
     email: currentUser?.email || '',
-    country: currentUser?.country || 'اليمن',
-    city: currentUser?.city || 'صنعاء',
+    country: currentUser?.country || 'السعودية',
+    city: currentUser?.city || 'الرياض',
     district: currentUser?.district || '',
     address: currentUser?.address || '',
     deliveryNotes: currentUser?.deliveryNotes || ''
@@ -248,8 +296,8 @@ export default function AccountView({
         name: currentUser.name || '',
         phone: currentUser.phone || '',
         email: currentUser.email || '',
-        country: currentUser.country || 'اليمن',
-        city: currentUser.city || 'صنعاء',
+        country: currentUser.country || 'السعودية',
+        city: currentUser.city || 'الرياض',
         district: currentUser.district || '',
         address: currentUser.address || '',
         deliveryNotes: currentUser.deliveryNotes || ''
@@ -285,6 +333,67 @@ export default function AccountView({
     }
   };
 
+  // Handle Forgot Password Submit
+  const handleForgotPasswordSubmit = async (e) => {
+    e.preventDefault();
+    setForgotError('');
+    setForgotSuccess('');
+
+    const cleanId = sanitizeString(forgotIdentifier, 120);
+    if (!cleanId) {
+      setForgotError('يرجى إدخال البريد الإلكتروني أو رقم الجوال المرتبط بحسابك.');
+      return;
+    }
+
+    setIsForgotSubmitting(true);
+    try {
+      const res = await api.forgotPassword(cleanId);
+      setForgotSuccess(
+        res?.message ||
+        'إذا كان الحساب مسجلاً لدينا، فقد تم إرسال كلمة مرور مؤقتة إلى بريدك الإلكتروني الموثّق (صالحة لمدة 15 دقيقة).'
+      );
+      setLoginIdentifier(cleanId);
+    } catch (err) {
+      setForgotError(err?.message || 'تعذر إرسال كلمة المرور المؤقتة حالياً. يرجى المحاولة بعد قليل.');
+    } finally {
+      setIsForgotSubmitting(false);
+    }
+  };
+
+  // Handle Mandatory New Password Setup after Temporary Password Login
+  const handleSetNewPasswordSubmit = async (e) => {
+    e.preventDefault();
+    setNewPasswordError('');
+
+    const cleanNew = String(newPasswordValue || '').trim();
+    const cleanConfirm = String(confirmNewPasswordValue || '').trim();
+
+    if (cleanNew.length < 4 || cleanNew.length > 64) {
+      setNewPasswordError('كلمة المرور الجديدة يجب أن تكون بين 4 و 64 خانة.');
+      return;
+    }
+    if (cleanNew !== cleanConfirm) {
+      setNewPasswordError('كلمتا المرور غير متطابقتين.');
+      return;
+    }
+
+    setIsSavingNewPassword(true);
+    try {
+      const res = await api.setNewPassword(cleanNew, cleanConfirm);
+      setNewPasswordValue('');
+      setConfirmNewPasswordValue('');
+      if (res?.user) {
+        onPasswordChanged(res.user);
+      } else {
+        onPasswordChanged({ ...currentUser, mustChangePassword: false });
+      }
+    } catch (err) {
+      setNewPasswordError(err?.message || 'تعذر حفظ كلمة المرور الجديدة. يرجى المحاولة مجدداً.');
+    } finally {
+      setIsSavingNewPassword(false);
+    }
+  };
+
   // Handle Register Submit
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
@@ -293,26 +402,34 @@ export default function AccountView({
     const cleanName = sanitizeString(registerData.name, 80);
     const cleanPhone = sanitizeString(registerData.phone, 20);
     const cleanEmail = sanitizeString(registerData.email, 100);
-    const cleanCountry = sanitizeString(registerData.country, 50) || 'اليمن';
+    const cleanCountry = sanitizeString(registerData.country, 50) || 'السعودية';
     const cleanCity = sanitizeString(registerData.city, 50);
     const cleanDistrict = sanitizeString(registerData.district, 80);
-    const cleanAddress = [cleanCity, cleanDistrict].filter(Boolean).join(' - ');
+    const cleanAddress = formatShortNationalAddress(registerData.address);
     const cleanNotes = sanitizeString(registerData.deliveryNotes, 200);
     const cleanPass = sanitizeString(registerData.password, 64);
     const cleanConfirm = sanitizeString(registerData.confirmPassword, 64);
+
+    const hasValidShortAddr = isValidShortNationalAddress(cleanAddress);
+    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
 
     if (!cleanName || !cleanPhone) {
       setRegisterError('يرجى ملء الاسم ورقم الجوال المطلوبين');
       return;
     }
 
-    if (!cleanCity || !cleanDistrict) {
-      setRegisterError('يرجى تحديد المحافظة والحي للتوصيل');
+    if (cleanAddress && !hasValidShortAddr) {
+      setRegisterError('يرجى إكمال العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282) أو مسحه والاكتفاء بالمحافظة والحي');
       return;
     }
 
-    if (!validatePhone(cleanPhone)) {
-      setRegisterError('يرجى إدخال رقم جوال صحيح يتكون من 9 أرقام على الأقل');
+    if (!hasValidShortAddr && !hasManualLoc) {
+      setRegisterError('يرجى تحديد (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282)');
+      return;
+    }
+
+    if (!isValidInternationalPhone(formatInternationalPhone(cleanPhone, cleanCountry))) {
+      setRegisterError('يرجى إدخال رقم جوال صحيح يتكون من 7 أرقام على الأقل');
       return;
     }
 
@@ -380,10 +497,10 @@ export default function AccountView({
     try {
       const payload = {
         name: cleanName,
-        phone: cleanPhone,
+        phone: formatInternationalPhone(cleanPhone, cleanCountry),
         email: cleanEmail,
         country: cleanCountry,
-        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'صنعاء',
+        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'الرياض',
         district: cleanDistrict,
         address: cleanAddress,
         deliveryNotes: cleanNotes,
@@ -449,19 +566,27 @@ export default function AccountView({
     const cleanName = sanitizeString(profileForm.name, 80);
     const cleanPhone = sanitizeString(profileForm.phone, 20);
     const cleanEmail = sanitizeString(profileForm.email, 100);
-    const cleanCountry = sanitizeString(profileForm.country, 50) || 'اليمن';
+    const cleanCountry = sanitizeString(profileForm.country, 50) || 'السعودية';
     const cleanCity = sanitizeString(profileForm.city, 50);
     const cleanDistrict = sanitizeString(profileForm.district, 80);
-    const cleanAddress = sanitizeString(profileForm.address, 200) || [cleanCity, cleanDistrict].filter(Boolean).join(' - ');
+    const cleanAddress = formatShortNationalAddress(profileForm.address);
     const cleanNotes = sanitizeString(profileForm.deliveryNotes, 200);
+
+    const hasValidShortAddr = isValidShortNationalAddress(cleanAddress);
+    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
 
     if (!cleanName || !cleanPhone) {
       setProfileErrorMsg('يرجى ملء الاسم ورقم الهاتف بشكل صحيح.');
       return;
     }
 
-    if (!cleanCity || !cleanDistrict) {
-      setProfileErrorMsg('يرجى إدخال المحافظة والحي للتوصيل.');
+    if (cleanAddress && !hasValidShortAddr) {
+      setProfileErrorMsg('يرجى إكمال العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282) أو مسحه والاكتفاء بالمحافظة والحي.');
+      return;
+    }
+
+    if (!hasValidShortAddr && !hasManualLoc) {
+      setProfileErrorMsg('يرجى إدخال (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282).');
       return;
     }
 
@@ -481,7 +606,7 @@ export default function AccountView({
         phone: cleanPhone,
         email: cleanEmail,
         country: cleanCountry,
-        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'صنعاء',
+        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'الرياض',
         district: cleanDistrict,
         address: cleanAddress,
         deliveryNotes: cleanNotes
@@ -504,19 +629,20 @@ export default function AccountView({
   const safeWishlist = Array.isArray(wishlist) ? wishlist : [];
   const safeProducts = Array.isArray(products) ? products : [];
 
-  const userOrders = safeOrders.filter((order) => {
-    if (!currentUser || !order) return false;
-    const matchId = order.customerId && order.customerId === currentUser.id;
-    const matchEmail =
-      currentUser.email &&
-      order.customer?.email &&
-      order.customer.email.toLowerCase() === currentUser.email.toLowerCase();
-    const matchPhone =
-      currentUser.phone &&
-      order.customer?.phone &&
-      order.customer.phone.replace(/[^0-9]/g, '') === currentUser.phone.replace(/[^0-9]/g, '');
-    return matchId || matchEmail || matchPhone;
-  });
+  const userOrders = safeOrders
+    .filter((order) => {
+      if (!currentUser || !order) return false;
+      const matchId = order.customerId && order.customerId === currentUser.id;
+      const matchEmail =
+        currentUser.email &&
+        order.customer?.email &&
+        order.customer.email.toLowerCase() === currentUser.email.toLowerCase();
+      const userPhone = normalizePhoneDigits(currentUser.phone);
+      const orderPhone = normalizePhoneDigits(order.customer?.phone);
+      const matchPhone = Boolean(userPhone && orderPhone && userPhone === orderPhone);
+      return matchId || matchEmail || matchPhone;
+    })
+    .sort((a, b) => (getOrderDate(b)?.getTime() || 0) - (getOrderDate(a)?.getTime() || 0));
 
   // Favorite products
   const favoriteProducts = safeProducts.filter((p) => p && safeWishlist.includes(p.id));
@@ -524,7 +650,7 @@ export default function AccountView({
   // Quick WhatsApp tracking launcher with safe URI encoding and noopener
   const openWhatsAppTracking = (order) => {
     if (!order) return;
-    const whatsappNum = storeSettings?.whatsappNumber || '967777711082';
+    const whatsappNum = storeSettings?.whatsappNumber || '967775302137';
     const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
     const customerName = order.customer?.name || currentUser?.name || 'عميل المتجر';
     const orderId = order.id || 'N/A';
@@ -535,8 +661,293 @@ export default function AccountView({
     safeOpenExternal(waUrl);
   };
 
-  const fallbackProductImage =
-    '/images/shoes/real-mens-rolang-camel.jpg';
+  // Selected order for full invoice & purchases list modal
+  const [selectedInvoiceOrderId, setSelectedInvoiceOrderId] = useState(null);
+  const selectedInvoiceOrder = selectedInvoiceOrderId
+    ? userOrders.find((o) => o && o.id === selectedInvoiceOrderId) || null
+    : null;
+
+  useEffect(() => {
+    if (!selectedInvoiceOrder) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [selectedInvoiceOrder]);
+
+  const handlePrintCustomerInvoice = (order) => {
+    if (!order) return;
+    const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
+    const storeSubtitle = storeSettings?.storeSubtitle || 'الحبيشي لماركات الأحذية';
+    const safeLogoUrl = sanitizeUrl(storeSettings?.logoUrl || '');
+    const statusMeta = getOrderStatusMeta(order.status);
+    const items = Array.isArray(order.items) ? order.items : [];
+    const shippingVal = order.shippingCost ?? order.shippingFee ?? 0;
+    const subtotalVal =
+      order.subtotal !== undefined
+        ? Number(order.subtotal) || 0
+        : items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
+    const discountVal = Number(order.discountAmount) || 0;
+    const paymentMethodLabel = getPaymentMethodLabel(
+      order.customer?.paymentMethod || order.paymentMethod,
+      storeSettings?.paymentMethodsConfig
+    );
+    const paymentRef = order.customer?.paymentReference || '';
+    const paymentDetailsList = Array.isArray(order.customer?.paymentDetails) ? order.customer.paymentDetails : [];
+    const paymentReceiptImg = order.customer?.paymentReceiptImage || '';
+    const paymentProofHtml = (() => {
+      const textItems = paymentDetailsList.filter((d) => d && d.type !== 'image' && d.value);
+      const imageItems = paymentDetailsList.filter((d) => d && d.type === 'image' && d.value);
+      if (imageItems.length === 0 && paymentReceiptImg) {
+        imageItems.push({ label: 'صورة إشعار التحويل', value: paymentReceiptImg });
+      }
+      const parts = [];
+      if (paymentRef && !textItems.some((d) => d.value === paymentRef)) {
+        parts.push(`<div><strong>الرقم المرجعي:</strong> <span dir="ltr" style="font-family:monospace;font-weight:700">${escapeHtml(paymentRef)}</span></div>`);
+      }
+      textItems.forEach((d) => {
+        parts.push(`<div><strong>${escapeHtml(d.label || 'بيان الدفع')}:</strong> <span style="font-family:monospace;font-weight:700">${escapeHtml(d.value)}</span></div>`);
+      });
+      const imgsHtml = imageItems
+        .map((img) => {
+          const safeImg = sanitizeUrl(img.value, '');
+          if (!safeImg) return '';
+          return `<div style="margin-top:8px"><div style="font-weight:700;margin-bottom:4px">${escapeHtml(img.label || 'صورة إشعار التحويل')}:</div><img src="${escapeHtml(safeImg)}" alt="" style="max-height:180px;max-width:100%;border:1px solid #e2e8f0;border-radius:8px;object-fit:contain" /></div>`;
+        })
+        .join('');
+      if (parts.length === 0 && !imgsHtml) return '';
+      return `<div class="box" style="display:block">${parts.join('')}${imgsHtml}</div>`;
+    })();
+
+    const itemsRowsHtml = items
+      .map((it, idx) => {
+        const qty = Math.max(1, Number(it.quantity) || 1);
+        const unitPrice = Math.max(0, Number(it.price) || 0);
+        const lineTotal = Math.round(unitPrice * qty * 100) / 100;
+        const details = formatOrderItemDetails(it);
+        return `
+          <tr>
+            <td class="num">${idx + 1}</td>
+            <td>
+              <div class="bold">${escapeHtml(it.name || 'منتج')}</div>
+              ${details ? `<div class="muted">${escapeHtml(details)}</div>` : ''}
+            </td>
+            <td class="num bold">${qty}</td>
+            <td class="num">${unitPrice.toLocaleString('en-US')} ر.ي</td>
+            <td class="num bold">${lineTotal.toLocaleString('en-US')} ر.ي</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>فاتورة الطلب ${escapeHtml(order.id)} - ${escapeHtml(storeName)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Cairo', 'Tajawal', Tahoma, Arial, sans-serif; color: #0f172a; margin: 0; font-size: 11px; line-height: 1.5; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #B45309; padding-bottom: 12px; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 46px; height: 46px; object-fit: contain; border-radius: 10px; border: 1px solid #f1f5f9; }
+    .brand h1 { margin: 0; font-size: 18px; color: #8f2338; }
+    .brand p { margin: 2px 0 0; font-size: 10px; color: #64748b; }
+    .inv-meta { text-align: left; font-size: 10.5px; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+    th { background: #FFFBEB; color: #8f2338; padding: 7px; border: 1px solid #f5d0d8; text-align: right; font-weight: 800; }
+    td { padding: 7px; border: 1px solid #e2e8f0; vertical-align: top; }
+    .num { text-align: center; white-space: nowrap; }
+    .bold { font-weight: 700; }
+    .muted { font-size: 9.5px; color: #64748b; margin-top: 2px; }
+    .summary { margin-right: auto; width: 260px; border: 1px solid #f5d0d8; background: #fff8fa; border-radius: 10px; padding: 10px 12px; }
+    .summary-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .summary-total { border-top: 1px solid #f5d0d8; margin-top: 6px; padding-top: 6px; font-weight: 900; font-size: 13px; color: #8f2338; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      ${safeLogoUrl ? `<img src="${escapeHtml(safeLogoUrl)}" alt="" />` : ''}
+      <div>
+        <h1>${escapeHtml(storeName)}</h1>
+        <p>${escapeHtml(storeSubtitle)} — فاتورة مشتريات العميل</p>
+      </div>
+    </div>
+    <div class="inv-meta">
+      <div><strong>رقم الفاتورة / الطلب:</strong> ${escapeHtml(order.id)}</div>
+      <div><strong>التاريخ:</strong> ${escapeHtml(order.date || 'اليوم')}</div>
+      <div><strong>الحالة:</strong> ${escapeHtml(statusMeta.value)}</div>
+    </div>
+  </div>
+  <div class="box">
+    <div><strong>العميل:</strong> ${escapeHtml(order.customer?.name || currentUser?.name || '-')}</div>
+    <div><strong>رقم الجوال:</strong> <span dir="ltr">${escapeHtml(order.customer?.phone || currentUser?.phone || '-')}</span></div>
+    <div><strong>العنوان:</strong> ${escapeHtml([order.customer?.city, order.customer?.address].filter(Boolean).join(' - ') || '-')}</div>
+    <div><strong>طريقة الدفع:</strong> ${escapeHtml(paymentMethodLabel)}</div>
+  </div>
+  ${paymentProofHtml}
+  <table>
+    <thead>
+      <tr>
+        <th class="num" style="width:30px">#</th>
+        <th>الصنف والمواصفات</th>
+        <th class="num" style="width:55px">الكمية</th>
+        <th class="num" style="width:80px">سعر القطعة</th>
+        <th class="num" style="width:85px">الإجمالي</th>
+      </tr>
+    </thead>
+    <tbody>${itemsRowsHtml}</tbody>
+  </table>
+  <div class="summary">
+    <div class="summary-row"><span>المجموع الفرعي:</span><strong>${subtotalVal} ر.ي</strong></div>
+    ${discountVal > 0 ? `<div class="summary-row"><span>الخصم${order.appliedCoupon ? ` (${escapeHtml(order.appliedCoupon)})` : ''}:</span><strong style="color:#B45309">-${discountVal} ر.ي</strong></div>` : ''}
+    <div class="summary-row"><span>رسوم التوصيل:</span><strong>${
+      order.shippingPendingApproval && !order.shippingApprovedByAdmin
+        ? 'بانتظار تحديد الإدارة'
+        : shippingVal === 0
+          ? 'مجاني'
+          : `${shippingVal} ر.ي`
+    }</strong></div>
+    <div class="summary-row summary-total"><span>الإجمالي النهائي:</span><span>${order.total || 0} ر.ي</span></div>
+  </div>
+</body>
+</html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      iframe.remove();
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    setTimeout(() => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } finally {
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1500);
+      }
+    }, 200);
+  };
+
+  const fallbackProductImage = '/images/banners/real-hero-mens.jpg';
+
+  // =========================================================================
+  // VIEW 1.5: MANDATORY NEW PASSWORD SETUP AFTER TEMPORARY PASSWORD LOGIN
+  // =========================================================================
+  if (currentUser?.mustChangePassword) {
+    return (
+      <div className="auth-themed max-w-lg mx-auto px-4 sm:px-6 py-10 animate-fadeIn">
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-lg p-6 sm:p-8 space-y-5">
+          <div className="text-center space-y-2">
+            <div
+              className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center shadow-xs"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--auth-btn-bg, var(--store-accent, #B45309)) 14%, transparent)',
+                color: 'var(--auth-btn-bg, var(--store-accent, #B45309))'
+              }}
+            >
+              <Lock className="w-7 h-7" />
+            </div>
+            <h2 className="text-lg sm:text-xl font-black text-slate-900">
+              تعيين كلمة مرور جديدة
+            </h2>
+            <p className="text-xs text-slate-600 font-medium leading-relaxed">
+              مرحباً <strong>{currentUser.name}</strong>! لقد قمت بالدخول باستخدام كلمة مرور مؤقتة. يرجى كتابة كلمة مرورك الجديدة وتأكيدها الآن لحفظها وحماية حسابك.
+            </p>
+          </div>
+
+          <form onSubmit={handleSetNewPasswordSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="new-pwd-input" className="block text-xs font-bold text-slate-700">
+                كلمة المرور الجديدة *
+              </label>
+              <div className="relative">
+                <input
+                  id="new-pwd-input"
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  minLength={4}
+                  maxLength={64}
+                  autoComplete="new-password"
+                  placeholder="أدخل كلمة مرور جديدة (4 خانات على الأقل)"
+                  value={newPasswordValue}
+                  onChange={(e) => setNewPasswordValue(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-3 pl-10 pr-10 text-xs font-bold outline-none transition-all text-right"
+                />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="confirm-new-pwd-input" className="block text-xs font-bold text-slate-700">
+                تأكيد كلمة المرور الجديدة *
+              </label>
+              <div className="relative">
+                <input
+                  id="confirm-new-pwd-input"
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  minLength={4}
+                  maxLength={64}
+                  autoComplete="new-password"
+                  placeholder="أعد كتابة كلمة المرور الجديدة"
+                  value={confirmNewPasswordValue}
+                  onChange={(e) => setConfirmNewPasswordValue(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-3 pl-10 pr-4 text-xs font-bold outline-none transition-all text-right"
+                />
+                <CheckCircle2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+              </div>
+            </div>
+
+            {newPasswordError && (
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold animate-fadeIn">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{newPasswordError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSavingNewPassword}
+              style={{
+                backgroundColor: 'var(--auth-btn-bg, var(--store-accent, #B45309))',
+                color: 'var(--auth-btn-text, #FFFFFF)'
+              }}
+              className="w-full hover:opacity-90 font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-4 h-4" />
+              <span>{isSavingNewPassword ? 'جاري الحفظ...' : 'حفظ كلمة المرور الجديدة والمتابعة'}</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   // =========================================================================
   // VIEW 1: GUEST AUTHENTICATION (Login / Register Tabs)
@@ -657,9 +1068,24 @@ export default function AccountView({
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="login-pwd" className="block text-xs font-bold text-slate-700">
-                  كلمة المرور *
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="login-pwd" className="block text-xs font-bold text-slate-700">
+                    كلمة المرور *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotError('');
+                      setForgotSuccess('');
+                      setForgotIdentifier(loginIdentifier || '');
+                      setAuthMode('forgot');
+                    }}
+                    style={{ color: 'var(--auth-link, var(--store-accent, #B45309))' }}
+                    className="text-[11px] font-bold hover:underline cursor-pointer"
+                  >
+                    نسيت كلمة المرور؟
+                  </button>
+                </div>
                 <div className="relative">
                   <input
                     id="login-pwd"
@@ -695,10 +1121,96 @@ export default function AccountView({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
+                className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#d36b82] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
               >
                 <span>{isSubmitting ? 'جاري التحقق...' : 'تسجيل الدخول إلى حسابي'}</span>
                 <ChevronLeft className="w-4 h-4" />
+              </button>
+            </form>
+          )}
+
+          {/* ===================== TAB 3: FORGOT PASSWORD FORM ===================== */}
+          {authMode === 'forgot' && (
+            <form onSubmit={handleForgotPasswordSubmit} className="space-y-4 pt-2 animate-fadeIn">
+              <div className="text-center space-y-1.5 pb-1">
+                <div
+                  className="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center shadow-xs"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--auth-btn-bg, var(--store-accent, #B45309)) 14%, transparent)',
+                    color: 'var(--auth-btn-bg, var(--store-accent, #B45309))'
+                  }}
+                >
+                  <KeyRound className="w-6 h-6" />
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-slate-900">
+                  إعادة تعيين كلمة المرور
+                </h3>
+                <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                  أدخل بريدك الإلكتروني أو رقم الجوال المسجل، وسنرسل لك كلمة مرور مؤقتة إلى بريدك الإلكتروني الموثّق لتسجيل الدخول وتعيين كلمة مرور جديدة.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="forgot-id" className="block text-xs font-bold text-slate-700">
+                  البريد الإلكتروني أو رقم الجوال *
+                </label>
+                <div className="relative">
+                  <input
+                    id="forgot-id"
+                    type="text"
+                    required
+                    maxLength={120}
+                    placeholder="name@example.com أو 0551234567"
+                    value={forgotIdentifier}
+                    onChange={(e) => setForgotIdentifier(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-3 pl-10 pr-4 text-xs font-bold outline-none transition-all text-right"
+                  />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+                </div>
+              </div>
+
+              {forgotError && (
+                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold animate-fadeIn">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{forgotError}</span>
+                </div>
+              )}
+
+              {forgotSuccess && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-2 text-emerald-800 text-xs font-bold animate-fadeIn">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                    <span className="leading-relaxed">{forgotSuccess}</span>
+                  </div>
+                  <p className="text-[11px] font-medium text-emerald-700">
+                    انسخ الكلمة المؤقتة من بريدك الإلكتروني (تحقّق أيضاً من مجلد الرسائل غير المرغوب فيها)، ثم عد لتسجيل الدخول بها.
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isForgotSubmitting}
+                style={{
+                  backgroundColor: 'var(--auth-btn-bg, var(--store-accent, #B45309))',
+                  color: 'var(--auth-btn-text, #FFFFFF)'
+                }}
+                className="w-full hover:opacity-90 font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>{isForgotSubmitting ? 'جاري الإرسال إلى بريدك...' : 'إرسال كلمة المرور المؤقتة'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotError('');
+                  setAuthMode('login');
+                }}
+                className="w-full py-2.5 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ArrowRight className="w-4 h-4" />
+                <span>العودة لتسجيل الدخول</span>
               </button>
             </form>
           )}
@@ -768,7 +1280,7 @@ export default function AccountView({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
+                    className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#d36b82] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
                   >
                     <Check className="w-4 h-4" />
                     <span>{isSubmitting ? 'جاري التحقق وإنشاء الحساب...' : 'تأكيد الرمز والدخول للمتجر'}</span>
@@ -815,29 +1327,34 @@ export default function AccountView({
                     type="text"
                     required
                     maxLength={80}
-                    placeholder="مثال: هيثم أحمد الحميري"
+                    placeholder="مثال: سارة أحمد الخالدي"
                     value={registerData.name}
                     onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
                   />
                 </div>
 
-                {/* Phone */}
+                {/* Phone with Live Country Dial Code */}
                 <div className="space-y-1.5">
                   <label htmlFor="reg-phone" className="block text-xs font-bold text-slate-700">
                     رقم الجوال (للتوصيل والواتساب) *
                   </label>
-                  <input
-                    id="reg-phone"
-                    type="tel"
-                    required
-                    maxLength={20}
-                    placeholder="مثال: 0551234567"
-                    value={registerData.phone}
-                    onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
-                    dir="ltr"
-                  />
+                  <div className="flex items-stretch gap-1.5" dir="ltr">
+                    <span className="inline-flex items-center justify-center px-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs font-black text-slate-700 shrink-0 min-w-[58px]">
+                      {getDialCodeForCountry(registerData.country)}
+                    </span>
+                    <input
+                      id="reg-phone"
+                      type="tel"
+                      required
+                      maxLength={20}
+                      placeholder={getCountryMeta(registerData.country).placeholder || 'XXXXXXXX'}
+                      value={registerData.phone}
+                      onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
+                      className="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+                      dir="ltr"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -913,8 +1430,9 @@ export default function AccountView({
                 </div>
               </div>
 
-              {/* Location Details (Country, Governorate, District — no National ID/Code) */}
+              {/* Location & Short National Address (OR rule, 100% theme-aware) */}
               {(() => {
+                const hasValidShortAddr = isValidShortNationalAddress(registerData.address);
                 const hasManualLoc = Boolean(registerData.city && registerData.district.trim());
                 const govList = getGovernoratesForCountry(registerData.country);
 
@@ -923,9 +1441,9 @@ export default function AccountView({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                         <MapPin className="w-4 h-4 text-[#B45309]" />
-                        <span>عنوان التوصيل (الدولة، المحافظة والحي)</span>
+                        <span>عنوان التوصيل (المحافظة والحي، أو العنوان الوطني المختصر)</span>
                       </h4>
-                      {hasManualLoc && (
+                      {(hasValidShortAddr || hasManualLoc) && (
                         <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                           مكتمل ✓
                         </span>
@@ -961,11 +1479,11 @@ export default function AccountView({
                       {/* Governorate / City */}
                       <div className="space-y-1.5">
                         <label htmlFor="reg-city" className="block text-[11px] font-bold text-slate-700">
-                          المحافظة / المدينة *
+                          المحافظة / المدينة {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
                         </label>
                         <select
                           id="reg-city"
-                          required
+                          required={!hasValidShortAddr}
                           value={registerData.city}
                           onChange={(e) => setRegisterData({ ...registerData, city: e.target.value })}
                           className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
@@ -979,19 +1497,51 @@ export default function AccountView({
                       {/* District */}
                       <div className="space-y-1.5">
                         <label htmlFor="reg-district" className="block text-[11px] font-bold text-slate-700">
-                          الحي / المنطقة *
+                          الحي {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
                         </label>
                         <input
                           id="reg-district"
                           type="text"
-                          required
+                          required={!hasValidShortAddr}
                           maxLength={80}
-                          placeholder="مثال: شارع العدين"
+                          placeholder="مثال: حي الياسمين"
                           value={registerData.district}
                           onChange={(e) => setRegisterData({ ...registerData, district: e.target.value })}
                           className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
                         />
                       </div>
+                    </div>
+
+                    <div className="relative flex items-center justify-center py-0.5">
+                      <div className="border-t border-amber-200/80 w-full" />
+                      <span className="bg-amber-50 px-3 text-[11px] font-black text-[#B45309] shrink-0 rounded-full">
+                        أو العنوان الوطني المختصر
+                      </span>
+                      <div className="border-t border-amber-200/80 w-full" />
+                    </div>
+
+                    {/* Short National Address (SPL: 4 Uppercase English Letters + 4 Digits) */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="reg-address" className="text-[11px] font-bold text-slate-700">
+                          العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام) {hasManualLoc ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                        </label>
+                        <span className="text-[11px] font-mono font-bold text-slate-500" dir="ltr">
+                          {registerData.address.length}/8
+                        </span>
+                      </div>
+                      <input
+                        id="reg-address"
+                        type="text"
+                        required={!hasManualLoc}
+                        minLength={hasManualLoc && !registerData.address ? undefined : 8}
+                        maxLength={8}
+                        dir="ltr"
+                        placeholder="EDGA4282"
+                        value={registerData.address}
+                        onChange={(e) => setRegisterData({ ...registerData, address: formatShortNationalAddress(e.target.value) })}
+                        className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-4 text-center text-sm font-black tracking-[0.25em] uppercase font-mono outline-none"
+                      />
                     </div>
                   </div>
                 );
@@ -1007,7 +1557,7 @@ export default function AccountView({
               <button
                 type="submit"
                 disabled={isSubmitting || otpSending}
-                className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
+                className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#d36b82] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
                 <span>
@@ -1033,11 +1583,11 @@ export default function AccountView({
   // VIEW 2: LOGGED IN CUSTOMER DASHBOARD (لوحة حساب العميل)
   // =========================================================================
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-fadeIn">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* 1. Header Card: Welcome, User Avatar, and Navigation */}
       <div className="bg-white rounded-3xl p-5 sm:p-8 border border-amber-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-5">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-[#B45309] to-amber-500 text-white flex items-center justify-center font-black text-2xl shadow-md shrink-0">
+          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-[#B45309] to-amber-400 text-white flex items-center justify-center font-black text-2xl shadow-md shrink-0">
             {currentUser.name ? currentUser.name.charAt(0) : 'م'}
           </div>
           <div className="space-y-1">
@@ -1063,7 +1613,7 @@ export default function AccountView({
             </p>
             <p className="text-xs text-slate-400">
               موقع التوصيل:{' '}
-              <span className="font-bold text-slate-600">{currentUser.city || 'صنعاء'}</span> -{' '}
+              <span className="font-bold text-slate-600">{currentUser.city || 'الرياض'}</span> -{' '}
               {currentUser.address || 'العنوان غير مسجل'}
             </p>
           </div>
@@ -1164,7 +1714,7 @@ export default function AccountView({
               <button
                 type="button"
                 onClick={onNavigateHome}
-                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm transition-all"
+                className="bg-[#B45309] hover:bg-[#d56b82] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm transition-all"
               >
                 تصفح المنتجات وبدء أول طلب
               </button>
@@ -1172,33 +1722,65 @@ export default function AccountView({
           ) : (
             <div className="space-y-4">
               {userOrders.map((order) => {
-                const statusColors = {
-                  'قيد التجهيز': 'bg-amber-50 text-amber-800 border-amber-200',
-                  'قيد المراجعة': 'bg-sky-50 text-sky-800 border-sky-200',
-                  'تم الشحن': 'bg-blue-50 text-blue-800 border-blue-200',
-                  'تم التوصيل': 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                  'ملغي': 'bg-rose-50 text-rose-800 border-rose-200'
-                };
+                const statusMeta = getOrderStatusMeta(order.status);
+                const archived = isOrderArchived(order);
+                const trackingSteps = [
+                  { label: 'قيد الانتظار', step: 0 },
+                  { label: 'جاري المعالجة', step: 1 },
+                  { label: 'تم الشحن', step: 2 },
+                  { label: archived ? 'منتهية' : 'تم التوصيل', step: 3 }
+                ];
 
                 return (
-                  <div key={order.id} className="bg-white rounded-3xl p-5 sm:p-6 border border-amber-100/90 shadow-xs space-y-4">
+                  <div
+                    key={order.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedInvoiceOrderId(order.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedInvoiceOrderId(order.id);
+                      }
+                    }}
+                    className="bg-white rounded-3xl p-5 sm:p-6 border border-amber-100/90 hover:border-[#B45309] hover:shadow-md shadow-xs space-y-4 transition-all cursor-pointer"
+                  >
                     {/* Order Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-black text-slate-900 text-sm">{order.id}</span>
-                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusColors[order.status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
-                            {order.status || 'قيد التجهيز'}
+                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusMeta.badgeClass}`}>
+                            {statusMeta.value}
                           </span>
+                          {archived && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                              طلب منتهي ومؤرشف
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-400 mt-0.5">تاريخ الطلب: {order.date || 'اليوم'}</p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => openWhatsAppTracking(order)}
-                          className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedInvoiceOrderId(order.id);
+                          }}
+                          className="bg-[#FFFBEB] hover:bg-[#B45309] text-[#8F2338] hover:text-white border border-amber-200 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>عرض الفاتورة والمشتريات</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openWhatsAppTracking(order);
+                          }}
+                          className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
                         >
                           <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
                           <span>تتبع عبر الواتساب</span>
@@ -1206,51 +1788,84 @@ export default function AccountView({
                       </div>
                     </div>
 
+                    {/* Visual Order Status Progress Bar */}
+                    {!statusMeta.isCancelled && (
+                      <div className="bg-slate-50/80 rounded-2xl p-3 border border-slate-100">
+                        <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                          {trackingSteps.map((s) => {
+                            const reached = statusMeta.stepIndex >= s.step;
+                            const isCurrent = statusMeta.stepIndex === s.step;
+                            return (
+                              <div key={s.step} className="flex flex-col items-center text-center gap-1">
+                                <div
+                                  className={`w-full h-1.5 rounded-full transition-colors ${
+                                    reached
+                                      ? archived && s.step === 3
+                                        ? 'bg-teal-500'
+                                        : 'bg-[#B45309]'
+                                      : 'bg-slate-200'
+                                  }`}
+                                />
+                                <span
+                                  className={`text-[10px] sm:text-[11px] font-bold ${
+                                    isCurrent
+                                      ? 'text-[#8F2338] font-black'
+                                      : reached
+                                        ? 'text-slate-700'
+                                        : 'text-slate-400'
+                                  }`}
+                                >
+                                  {s.step === statusMeta.stepIndex ? statusMeta.value : s.label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Order Items */}
                     <div className="space-y-2.5">
-                      {(order.items || []).map((it, idx) => (
-                        <div key={idx} className="flex items-center gap-3 p-3 bg-slate-50/70 rounded-2xl border border-slate-100">
-                          <img 
-                            src={sanitizeUrl(it.image, fallbackProductImage)} 
-                            alt={it.name || 'منتج'} 
-                            className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" 
-                          />
-                          <div className="flex-1 text-xs">
-                            <h4 className="font-bold text-slate-900">{it.name}</h4>
-                            <div className="flex flex-wrap gap-1.5 mt-1 text-[11px] text-slate-600">
-                              {it.selectedSize && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">المقاس: {it.selectedSize}</span>}
-                              {it.selectedColor && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">اللون: {it.selectedColor}</span>}
-                              {it.customBabyName && (
-                                <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-md font-black">
-                                  تخصيص: "{it.customBabyName}"
-                                </span>
-                              )}
+                      {(order.items || []).map((it, idx) => {
+                        const sizeVal = it.selectedSize || it.size;
+                        const colorVal = it.selectedColor || it.color;
+                        const embroideryVal = it.customBabyName || it.embroideryName;
+                        return (
+                          <div key={idx} className="flex items-center gap-3 p-3 bg-slate-50/70 rounded-2xl border border-slate-100">
+                            <img 
+                              src={sanitizeUrl(it.image, fallbackProductImage)} 
+                              alt={it.name || 'منتج'} 
+                              className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" 
+                            />
+                            <div className="flex-1 text-xs">
+                              <h4 className="font-bold text-slate-900">{it.name}</h4>
+                              <div className="flex flex-wrap gap-1.5 mt-1 text-[11px] text-slate-600">
+                                {sizeVal && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">المقاس: {sizeVal}</span>}
+                                {colorVal && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">اللون: {colorVal}</span>}
+                                {embroideryVal && (
+                                  <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-md font-black">
+                                    تطريز اسم: "{embroideryVal}"
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-left shrink-0">
+                              <span className="font-bold text-slate-900 text-xs">{it.price} ر.ي</span>
+                              <span className="block text-[10px] text-slate-400">الكمية: {it.quantity || 1}</span>
                             </div>
                           </div>
-                          <div className="text-left shrink-0">
-                            <span className="font-bold text-slate-900 text-xs">{it.price} ر.ي</span>
-                            <span className="block text-[10px] text-slate-400">الكمية: {it.quantity || 1}</span>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     {/* Order Total Footer */}
                     <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-600 gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-slate-500">
                         <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span>التوصيل إلى: {order.customer?.city || 'صنعاء'} - {order.customer?.address || 'العنوان المسجل'}</span>
-                        <span className="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                          الدفع: {getPaymentMethodLabel(order.customer?.paymentMethod)}
-                        </span>
-                        {order.customer?.paymentReference && (
-                          <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" dir="ltr">
-                            مرجع: {order.customer.paymentReference}
-                          </span>
-                        )}
+                        <span>التوصيل إلى: {order.customer?.city || 'الرياض'} - {order.customer?.address || 'العنوان المسجل'}</span>
                         {order.shippingPendingApproval && !order.shippingApprovedByAdmin ? (
                           <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-black">
-                            رسوم التوصيل: عند الاستلام
+                            رسوم التوصيل: بانتظار موافقة وتحديد الإدارة
                           </span>
                         ) : (
                           <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px] font-bold">
@@ -1340,6 +1955,7 @@ export default function AccountView({
           </div>
 
           {(() => {
+            const hasValidShortAddr = isValidShortNationalAddress(profileForm.address);
             const hasManualLoc = Boolean(profileForm.city && profileForm.district.trim());
             const govList = getGovernoratesForCountry(profileForm.country);
 
@@ -1348,9 +1964,9 @@ export default function AccountView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-[#B45309]" />
-                    <span>عنوان التوصيل (الدولة، المحافظة والحي)</span>
+                    <span>عنوان التوصيل (المحافظة والحي، أو العنوان الوطني المختصر)</span>
                   </h4>
-                  {hasManualLoc && (
+                  {(hasValidShortAddr || hasManualLoc) && (
                     <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                       مكتمل ✓
                     </span>
@@ -1382,11 +1998,11 @@ export default function AccountView({
 
                   <div className="space-y-1.5">
                     <label htmlFor="prof-city" className="block text-[11px] font-bold text-slate-700">
-                      المحافظة / المدينة *
+                      المحافظة / المدينة {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
                     </label>
                     <select
                       id="prof-city"
-                      required
+                      required={!hasValidShortAddr}
                       value={profileForm.city}
                       onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
                       className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
@@ -1399,14 +2015,14 @@ export default function AccountView({
 
                   <div className="space-y-1.5">
                     <label htmlFor="prof-district" className="block text-[11px] font-bold text-slate-700">
-                      الحي / المنطقة *
+                      الحي {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
                     </label>
                     <input
                       id="prof-district"
                       type="text"
-                      required
+                      required={!hasValidShortAddr}
                       maxLength={80}
-                      placeholder="مثال: شارع العدين"
+                      placeholder="مثال: حي الياسمين"
                       value={profileForm.district}
                       onChange={(e) => setProfileForm({ ...profileForm, district: e.target.value })}
                       className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
@@ -1414,18 +2030,34 @@ export default function AccountView({
                   </div>
                 </div>
 
+                <div className="relative flex items-center justify-center py-0.5">
+                  <div className="border-t border-amber-200/80 w-full" />
+                  <span className="bg-amber-50 px-3 text-[11px] font-black text-[#B45309] shrink-0 rounded-full">
+                    أو العنوان الوطني المختصر
+                  </span>
+                  <div className="border-t border-amber-200/80 w-full" />
+                </div>
+
                 <div className="space-y-1.5">
-                  <label htmlFor="prof-address" className="text-[11px] font-bold text-slate-700">
-                    العنوان التفصيلي / أقرب معلم (اختياري)
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="prof-address" className="text-[11px] font-bold text-slate-700">
+                      العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام) {hasManualLoc ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                    </label>
+                    <span className="text-[11px] font-mono font-bold text-slate-500" dir="ltr">
+                      {formatShortNationalAddress(profileForm.address).length}/8
+                    </span>
+                  </div>
                   <input
                     id="prof-address"
                     type="text"
-                    maxLength={200}
-                    placeholder="مثال: جوار مركز النمر التجاري"
-                    value={profileForm.address}
-                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
-                    className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3.5 text-xs font-bold outline-none"
+                    required={!hasManualLoc}
+                    minLength={hasManualLoc && !profileForm.address ? undefined : 8}
+                    maxLength={8}
+                    dir="ltr"
+                    placeholder="EDGA4282"
+                    value={formatShortNationalAddress(profileForm.address)}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: formatShortNationalAddress(e.target.value) })}
+                    className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-4 text-center text-sm font-black tracking-[0.25em] uppercase font-mono outline-none"
                   />
                 </div>
               </div>
@@ -1450,7 +2082,7 @@ export default function AccountView({
           <div className="pt-3 border-t border-slate-100 flex justify-end">
             <button
               type="submit"
-              className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-sm transition-all hover:scale-105 active:scale-95"
+              className="bg-[#B45309] hover:bg-[#d56b82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-sm transition-all hover:scale-105 active:scale-95"
             >
               <Save className="w-4 h-4" />
               <span>حفظ التعديلات وتحديث موقعي</span>
@@ -1469,12 +2101,12 @@ export default function AccountView({
               <Heart className="w-12 h-12 text-rose-300 mx-auto" />
               <h3 className="text-base font-bold text-slate-800">قائمة المفضلة فارغة حالياً</h3>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                أضف الأحذية والمنتجات التي تعجبك أثناء التصفح للرجوع إليها في أي وقت.
+                أضيفي القطع التي تعجبك أثناء التصفح للرجوع إليها في أي وقت.
               </p>
               <button
                 type="button"
                 onClick={onNavigateHome}
-                className="bg-[#B45309] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm hover:bg-[#92400E] transition-colors"
+                className="bg-[#B45309] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm hover:bg-[#d56b82] transition-colors"
               >
                 تصفح المنتجات
               </button>
@@ -1509,6 +2141,260 @@ export default function AccountView({
           )}
         </div>
       )}
+
+      {/* ========================================================= */}
+      {/* MODAL: CUSTOMER ORDER INVOICE & PURCHASES LIST */}
+      {/* ========================================================= */}
+      {selectedInvoiceOrder && (() => {
+        const invMeta = getOrderStatusMeta(selectedInvoiceOrder.status);
+        const invArchived = isOrderArchived(selectedInvoiceOrder);
+        const invItems = Array.isArray(selectedInvoiceOrder.items) ? selectedInvoiceOrder.items : [];
+        const invShipping = selectedInvoiceOrder.shippingCost ?? selectedInvoiceOrder.shippingFee ?? 0;
+        const invSubtotal =
+          selectedInvoiceOrder.subtotal !== undefined
+            ? Number(selectedInvoiceOrder.subtotal) || 0
+            : invItems.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
+        const invDiscount = Number(selectedInvoiceOrder.discountAmount) || 0;
+        const invTotalPieces = invItems.reduce((s, it) => s + Math.max(1, Number(it.quantity) || 1), 0);
+
+        const invoiceModal = (
+          <div
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-xs overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`فاتورة الطلب ${selectedInvoiceOrder.id}`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedInvoiceOrderId(null);
+            }}
+          >
+            <div
+              className="bg-white rounded-3xl w-full max-w-xl shadow-2xl border border-amber-100 my-auto max-h-[92vh] overflow-y-auto flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Sticky Header */}
+              <div className="sticky top-0 z-20 bg-white border-b border-amber-100 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900">
+                      فاتورة الطلب: {selectedInvoiceOrder.id}
+                    </h3>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${invMeta.badgeClass}`}>
+                      {invMeta.value}
+                    </span>
+                    {invArchived && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                        مؤرشف
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    تاريخ الطلب: {selectedInvoiceOrder.date || 'اليوم'} • إجمالي القطع: {invTotalPieces} قطعة
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintCustomerInvoice(selectedInvoiceOrder)}
+                    className="bg-[#B45309] hover:bg-[#92400E] text-white font-black px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>طباعة / PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInvoiceOrderId(null)}
+                    className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                    aria-label="إغلاق الفاتورة"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Invoice Body */}
+              <div className="p-4 sm:p-6 space-y-5">
+                {/* Customer & Shipping Details */}
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">اسم العميل</span>
+                    <strong className="text-slate-900">{selectedInvoiceOrder.customer?.name || currentUser?.name || '-'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">رقم الجوال</span>
+                    <strong className="text-slate-900 font-mono" dir="ltr">
+                      {selectedInvoiceOrder.customer?.phone || currentUser?.phone || '-'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">عنوان التوصيل</span>
+                    <strong className="text-slate-900">
+                      {[selectedInvoiceOrder.customer?.city, selectedInvoiceOrder.customer?.address].filter(Boolean).join(' - ') || '-'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">طريقة الدفع</span>
+                    <strong className="text-slate-900">
+                      {getPaymentMethodLabel(
+                        selectedInvoiceOrder.customer?.paymentMethod || selectedInvoiceOrder.paymentMethod,
+                        storeSettings?.paymentMethodsConfig
+                      )}
+                    </strong>
+                  </div>
+                  {selectedInvoiceOrder.customer?.paymentReference && (
+                    <div className="sm:col-span-2 pt-1 border-t border-slate-200/70">
+                      <span className="text-slate-400 block text-[11px]">الرقم المرجعي للعملية</span>
+                      <strong className="text-brand-700 font-mono text-xs break-all">
+                        {selectedInvoiceOrder.customer.paymentReference}
+                      </strong>
+                    </div>
+                  )}
+                  {Array.isArray(selectedInvoiceOrder.customer?.paymentDetails) && selectedInvoiceOrder.customer.paymentDetails.length > 0 && (
+                    <div className="sm:col-span-2 pt-2 border-t border-slate-200/70 space-y-2">
+                      <span className="text-slate-500 font-bold block text-[11px]">تفاصيل ومرفقات الدفع:</span>
+                      {selectedInvoiceOrder.customer.paymentDetails.map((detail, dIdx) => (
+                        <div key={detail.id || dIdx} className="bg-white border border-slate-200 rounded-xl p-2.5">
+                          <span className="text-[11px] font-bold text-slate-600 block mb-1">{detail.label}:</span>
+                          {detail.type === 'image' ? (
+                            <a href={sanitizeUrl(detail.value, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                              <img
+                                src={sanitizeUrl(detail.value, fallbackProductImage)}
+                                alt={detail.label}
+                                className="max-h-44 rounded-xl border border-slate-200 object-contain"
+                              />
+                            </a>
+                          ) : (
+                            <span className="font-mono font-bold text-slate-900 text-xs break-all">{detail.value}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {(!selectedInvoiceOrder.customer?.paymentDetails || selectedInvoiceOrder.customer.paymentDetails.length === 0) && selectedInvoiceOrder.customer?.paymentReceiptImage && (
+                    <div className="sm:col-span-2 pt-2 border-t border-slate-200/70">
+                      <span className="text-slate-500 font-bold block text-[11px] mb-1">صورة إشعار التحويل:</span>
+                      <a href={sanitizeUrl(selectedInvoiceOrder.customer.paymentReceiptImage, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                        <img
+                          src={sanitizeUrl(selectedInvoiceOrder.customer.paymentReceiptImage, fallbackProductImage)}
+                          alt="صورة إشعار التحويل"
+                          className="max-h-44 rounded-xl border border-slate-200 object-contain"
+                        />
+                      </a>
+                    </div>
+                  )}
+                  {selectedInvoiceOrder.notes && (
+                    <div className="sm:col-span-2 pt-1 border-t border-slate-200/70">
+                      <span className="text-slate-400 block text-[11px]">ملاحظات الطلب</span>
+                      <span className="text-slate-700 font-medium">{selectedInvoiceOrder.notes}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Purchases List */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-black text-slate-800">
+                    قائمة المشتريات والأصناف ({invItems.length} صنف / {invTotalPieces} قطعة):
+                  </h4>
+                  <div className="space-y-2">
+                    {invItems.map((it, idx) => {
+                      const sizeVal = it.selectedSize || it.size;
+                      const colorVal = it.selectedColor || it.color;
+                      const embroideryVal = it.customBabyName || it.embroideryName;
+                      const qty = Math.max(1, Number(it.quantity) || 1);
+                      const unitPrice = Math.max(0, Number(it.price) || 0);
+                      const lineTotal = Math.round(unitPrice * qty * 100) / 100;
+                      return (
+                        <div key={idx} className="flex items-center gap-3 p-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
+                          <img
+                            src={sanitizeUrl(it.image, fallbackProductImage)}
+                            alt={it.name || 'منتج'}
+                            className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0"
+                          />
+                          <div className="flex-1 min-w-0 text-xs">
+                            <p className="font-bold text-slate-900">{it.name}</p>
+                            <div className="flex flex-wrap gap-1.5 mt-1 text-[11px] text-slate-600">
+                              {sizeVal && <span className="bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">المقاس: {sizeVal}</span>}
+                              {colorVal && <span className="bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">اللون: {colorVal}</span>}
+                              {embroideryVal && (
+                                <span className="bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded-md font-black">
+                                  تطريز: "{embroideryVal}"{it.threadColor ? ` (${it.threadColor})` : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-left shrink-0">
+                            <span className="font-black text-[#8F2338] text-xs block">{lineTotal} ر.ي</span>
+                            <span className="text-[10px] text-slate-400 block">{unitPrice} ر.ي × {qty}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Financial Summary */}
+                <div className="bg-amber-50/60 rounded-2xl p-4 border border-amber-200/80 space-y-2 text-xs">
+                  <div className="flex justify-between text-slate-600">
+                    <span>المجموع الفرعي للمنتجات:</span>
+                    <span className="font-bold text-slate-900">{invSubtotal} ر.ي</span>
+                  </div>
+                  {invDiscount > 0 && (
+                    <div className="flex justify-between text-rose-600">
+                      <span>الخصم{selectedInvoiceOrder.appliedCoupon ? ` (${selectedInvoiceOrder.appliedCoupon})` : ''}:</span>
+                      <span className="font-bold">-{invDiscount} ر.ي</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-slate-600">
+                    <span>رسوم التوصيل:</span>
+                    <span className="font-bold text-slate-900">
+                      {selectedInvoiceOrder.shippingPendingApproval && !selectedInvoiceOrder.shippingApprovedByAdmin
+                        ? 'بانتظار موافقة وتحديد الإدارة'
+                        : invShipping === 0
+                          ? 'مجاني'
+                          : `${invShipping} ر.ي`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-amber-200 text-sm font-black text-[#8F2338]">
+                    <span>الإجمالي النهائي للفاتورة:</span>
+                    <span>{selectedInvoiceOrder.total || 0} ر.ي</span>
+                  </div>
+                </div>
+
+              {/* Footer Actions */}
+              <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintCustomerInvoice(selectedInvoiceOrder)}
+                    className="bg-[#B45309] hover:bg-[#92400E] text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>طباعة / حفظ الفاتورة PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openWhatsAppTracking(selectedInvoiceOrder)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>تتبع عبر الواتساب</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedInvoiceOrderId(null)}
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs cursor-pointer"
+                >
+                  إغلاق
+                </button>
+              </div>
+              </div>
+            </div>
+          </div>
+        );
+
+        return typeof document !== 'undefined' ? createPortal(invoiceModal, document.body) : invoiceModal;
+      })()}
     </div>
   );
 }

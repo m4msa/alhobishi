@@ -1,5 +1,5 @@
 /**
- * Al-Hubaishi Shoes Brands - Catalog & Product Utility Functions
+ * الحبيشي لماركات الأحذية - Catalog & Product Utility Functions
  * Centralized helpers for media building, category filtering, discount calculations,
  * color resolution, and robust fallbacks.
  */
@@ -15,6 +15,19 @@ export const FALLBACK_IMAGE = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
   <text x="300" y="452" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#94A3B8" text-anchor="middle">الصورة غير متوفرة</text>
 </svg>
 `.trim());
+
+const EXTERNAL_STOCK_MEDIA_RE = /^https?:\/\/(images\.unsplash\.com|source\.unsplash\.com|images\.pexels\.com)\//i;
+
+/**
+ * Replaces external stock image URLs (such as cached Unsplash links in localStorage)
+ * with a real local Al-Hubaishi image or fallback.
+ */
+export function ensureLocalStoreImage(url, fallback = '/images/banners/real-hero-mens.jpg') {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed || EXTERNAL_STOCK_MEDIA_RE.test(trimmed)) return fallback;
+  return trimmed;
+}
 
 /**
  * Gracefully handles image load errors by setting the fallback placeholder
@@ -34,9 +47,10 @@ export function handleImageError(event, fallback = FALLBACK_IMAGE) {
 export function buildProductMediaItems(product) {
   if (!product) return [{ type: 'image', url: FALLBACK_IMAGE, isPrimary: true }];
 
-  const rawImages = Array.isArray(product.images) && product.images.length > 0
+  const rawImages = (Array.isArray(product.images) && product.images.length > 0
     ? product.images.filter(Boolean)
-    : [product.image].filter(Boolean);
+    : [product.image].filter(Boolean)
+  ).map((img) => ensureLocalStoreImage(img, '/images/banners/real-hero-mens.jpg'));
 
   const images = rawImages.length > 0 ? rawImages : [FALLBACK_IMAGE];
   const mediaItems = [];
@@ -86,7 +100,8 @@ export function hasProductOptions(product) {
   return Boolean(
     product.hasCustomName === true ||
     (Array.isArray(product.availableSizes) && product.availableSizes.length > 0) ||
-    (Array.isArray(product.availableColors) && product.availableColors.length > 0)
+    (Array.isArray(product.availableColors) && product.availableColors.length > 0) ||
+    (Array.isArray(product.addonOptions) && product.addonOptions.length > 0)
   );
 }
 
@@ -204,16 +219,76 @@ export function normalizeProductSizes(availableSizes) {
       };
     }
     const sizeName = s.name || `مقاس ${idx + 1}`;
-    const deducedType = s.type || (s.imageUrl ? 'image' : (s.hex ? 'color' : 'name'));
+    const deducedType = s.type || (s.imageUrl ? 'image' : ((s.hex || s.linkedColorName) ? 'color' : 'name'));
     return {
       id: s.id || `size-${idx}-${sizeName}`,
       name: sizeName,
       type: deducedType,
       hex: s.hex || null,
+      linkedColorName: s.linkedColorName || null,
+      linkedColorBg: s.linkedColorBg || null,
       imageUrl: s.imageUrl || null,
       imageIndex: typeof s.imageIndex === 'number' ? s.imageIndex : null
     };
   });
+}
+
+/**
+ * Normalizes unlimited product add-on checkbox options ({ id, name, price }).
+ * Each option can add a custom price (>= 0) to the product's base price.
+ */
+export function normalizeProductAddons(addonOptions) {
+  if (!Array.isArray(addonOptions) || addonOptions.length === 0) {
+    return [];
+  }
+  return addonOptions
+    .map((item, idx) => {
+      if (!item || typeof item !== 'object') return null;
+      const name = String(item.name || '').trim();
+      if (!name) return null;
+      const rawPrice = Number(item.price);
+      const price = Number.isFinite(rawPrice) && rawPrice > 0
+        ? Math.round(rawPrice * 100) / 100
+        : 0;
+      return {
+        id: String(item.id || `addon-${idx}-${name}`),
+        name,
+        price
+      };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Sums the total additional price of selected add-on options.
+ */
+export function calculateAddonsTotal(selectedAddons) {
+  if (!Array.isArray(selectedAddons) || selectedAddons.length === 0) return 0;
+  const total = selectedAddons.reduce((sum, item) => {
+    const p = Number(item?.price);
+    return sum + (Number.isFinite(p) && p > 0 ? p : 0);
+  }, 0);
+  return Math.round(total * 100) / 100;
+}
+
+/**
+ * Produces a stable key for comparing selected add-ons across cart items.
+ */
+export function getSelectedAddonsKey(selectedAddons) {
+  if (!Array.isArray(selectedAddons) || selectedAddons.length === 0) return '';
+  return selectedAddons
+    .map((a) => `${String(a?.id || a?.name || '').trim()}:${Number(a?.price) || 0}`)
+    .sort()
+    .join('|');
+}
+
+/**
+ * Formats add-on price cleanly with 2 decimal places when needed or standard display.
+ */
+export function formatAddonPrice(price) {
+  const num = Number(price);
+  if (!Number.isFinite(num) || num <= 0) return '0.00';
+  return num.toFixed(2);
 }
 
 /**
@@ -228,10 +303,30 @@ export function filterProductsByCategory(products, categoryId, { includeOutOfSto
     if (categoryId === 'offers') {
       return Boolean(product.originalPrice && Number(product.originalPrice) > Number(product.price));
     }
-    if (categoryId === 'luxury-gift') {
+    if (categoryId === 'custom-embroidery') {
       return Boolean(
         product.hasCustomName ||
-        product.category === 'luxury-gift'
+        product.category === 'hospital-sets' ||
+        product.category === 'custom-embroidery'
+      );
+    }
+    if (categoryId === 'strollers-cribs') {
+      return Boolean(
+        product.category === 'strollers-cribs' ||
+        product.category === 'moses-baskets'
+      );
+    }
+    if (categoryId === 'play-mats') {
+      return Boolean(
+        product.category === 'play-mats' ||
+        product.category === 'swaddles'
+      );
+    }
+    if (categoryId === 'baby-clothes') {
+      return Boolean(
+        product.category === 'baby-clothes' ||
+        product.category === 'heritage-clothes' ||
+        product.category === 'mom-care'
       );
     }
     return product.category === categoryId;

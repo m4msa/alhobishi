@@ -1,13 +1,21 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { promisify } from 'util';
 import { fileURLToPath } from 'url';
 import { DEFAULT_THEME_COLORS } from '../src/utils/themeColors.js';
 import { initialProducts, initialCategories } from '../src/data/mockProducts.js';
+import {
+  normalizePhoneDigits as sharedNormalizePhoneDigits,
+  normalizeOrderStatus,
+  isOrderArchived
+} from '../src/utils/orderStatuses.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_FILE = path.join(__dirname, 'data', 'store_db.json');
+
+const scryptAsync = promisify(crypto.scrypt);
 
 /**
  * Hash a plain password using scrypt with a random 16-byte salt.
@@ -22,7 +30,19 @@ export function hashPassword(plainPassword) {
 }
 
 /**
- * Verify a candidate password against stored hash (or legacy plaintext).
+ * Non-blocking async scrypt hash for high-concurrency request paths.
+ */
+export async function hashPasswordAsync(plainPassword) {
+  const clean = String(plainPassword || '');
+  if (!clean) return '';
+  if (clean.startsWith('scrypt:')) return clean;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derivedKey = (await scryptAsync(clean, salt, 64)).toString('hex');
+  return `scrypt:${salt}:${derivedKey}`;
+}
+
+/**
+ * Verify a candidate password against stored hash (sync).
  */
 export function verifyPassword(plainPassword, storedPassword) {
   if (!plainPassword || !storedPassword) return false;
@@ -43,15 +63,32 @@ export function verifyPassword(plainPassword, storedPassword) {
     }
   }
 
-  // Legacy plaintext compatibility: constant-time compare when lengths match
-  try {
-    const a = Buffer.from(candidate, 'utf8');
-    const b = Buffer.from(stored, 'utf8');
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
-  } catch {
-    return false;
+  return false;
+}
+
+/**
+ * Non-blocking async password verification so concurrent logins do not block the Event Loop.
+ */
+export async function verifyPasswordAsync(plainPassword, storedPassword) {
+  if (!plainPassword || !storedPassword) return false;
+  const candidate = String(plainPassword);
+  const stored = String(storedPassword);
+
+  if (stored.startsWith('scrypt:')) {
+    const parts = stored.split(':');
+    if (parts.length !== 3) return false;
+    const [, salt, hashHex] = parts;
+    try {
+      const expected = Buffer.from(hashHex, 'hex');
+      const actual = await scryptAsync(candidate, salt, 64);
+      if (expected.length !== actual.length) return false;
+      return crypto.timingSafeEqual(expected, actual);
+    } catch {
+      return false;
+    }
   }
+
+  return false;
 }
 
 /**
@@ -59,147 +96,60 @@ export function verifyPassword(plainPassword, storedPassword) {
  */
 export function sanitizeUser(user) {
   if (!user || typeof user !== 'object') return null;
-  const { password, ...safeUser } = user;
+  const {
+    password,
+    resetTempPasswordHash,
+    resetTempPasswordExpiresAt,
+    resetTempPasswordAttempts,
+    ...safeUser
+  } = user;
   return safeUser;
 }
 
 /**
  * Normalize Saudi / international phone numbers to digits for exact comparison.
  */
-export function normalizePhoneDigits(raw) {
-  const digits = String(raw || '').replace(/[^0-9]/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('00967')) return digits.slice(5).replace(/^0/, '');
-  if (digits.startsWith('967') && digits.length >= 12) return digits.slice(3).replace(/^0/, '');
-  if (digits.startsWith('07') && digits.length === 10) return digits.slice(1);
-  if (digits.startsWith('00966')) return '0' + digits.slice(5);
-  if (digits.startsWith('966') && digits.length >= 12) return '0' + digits.slice(3);
-  if (digits.startsWith('5') && digits.length === 9) return '0' + digits;
-  return digits;
-}
+export const normalizePhoneDigits = sharedNormalizePhoneDigits;
 
-const DEFAULT_USERS = [
-  {
-    id: 'USR-ADMIN',
-    name: 'مدير المتجر العام',
-    email: 'msaawadi2016@gmail.com',
-    phone: '775000000',
-    city: 'صنعاء',
-    address: 'شارع حدة، جولة المصباحي',
-    password: '12345678',
-    role: 'admin',
-    createdAt: '2026-01-01',
-    permissions: {
-      categoriesMode: 'all',
-      allowedCategories: [],
-      canAddProduct: true,
-      canEditProduct: true,
-      canDeleteProduct: true,
-      canEditPrice: true,
-      canToggleStock: true,
-      canToggleCustomName: true,
-      canAddCategory: true,
-      canEditCategory: true,
-      canDeleteCategory: true,
-      canManageOrders: true,
-      canManageSettings: true,
-      canManageUsers: true
-    }
-  },
-  {
-    id: 'USR-AMJAD',
-    name: 'امجد البركاني (مسؤول توفر ومخزون)',
-    email: 'ama2026@gmail.com',
-    phone: '775545555',
-    city: 'صنعاء',
-    address: 'الاصبحي',
-    password: '12345678',
-    role: 'editor',
-    createdAt: '2026-02-25',
-    permissions: {
-      categoriesMode: 'all',
-      allowedCategories: [],
-      canAddProduct: false,
-      canUploadProductImages: false,
-      canUploadProductVideos: false,
-      canEditProduct: false,
-      canEditProductBasic: false,
-      canEditPrice: false,
-      canEditProductImages: false,
-      canEditProductVideos: false,
-      canDeleteProduct: false,
-      canToggleStock: true,
-      canToggleCustomName: false,
-      canAddCategory: false,
-      canEditCategory: false,
-      canDeleteCategory: false,
-      canManageCategories: false,
-      canManageOrders: false,
-      canManageReviews: false,
-      canManageSettings: false,
-      canManageUsers: false
-    }
-  },
-  {
-    id: 'USR-SUP-1',
-    name: 'أروى الأصبحي (مشرفة الأحذية النسائية والكعوب)',
-    email: 'reem@alhubaishi-shoes.com',
-    phone: '775112233',
-    city: 'تعز',
-    address: 'شارع جمال عبد الناصر',
-    password: '123',
-    role: 'supervisor',
-    createdAt: '2026-02-01',
-    permissions: {
-      categoriesMode: 'custom',
-      allowedCategories: ['womens-shoes', 'sandals', 'boots', 'luxury-gift'],
-      canAddProduct: true,
-      canEditProduct: true,
-      canDeleteProduct: false,
-      canEditPrice: true,
-      canToggleStock: true,
-      canToggleCustomName: true,
-      canAddCategory: false,
-      canEditCategory: false,
-      canDeleteCategory: false,
-      canManageOrders: true,
-      canManageSettings: false,
-      canManageUsers: false
-    }
-  },
-  {
-    id: 'USR-101',
-    name: 'طارق السقاف',
-    email: 'sarah@gmail.com',
-    phone: '775123456',
-    city: 'عدن',
-    address: 'كريتر، شارع الملكة أروى',
-    password: '123',
-    role: 'customer',
-    createdAt: '2026-02-15',
-    permissions: {
-      categoriesMode: 'none',
-      allowedCategories: [],
-      canAddProduct: false,
-      canUploadProductImages: false,
-      canUploadProductVideos: false,
-      canEditProduct: false,
-      canEditProductBasic: false,
-      canEditPrice: false,
-      canEditProductImages: false,
-      canEditProductVideos: false,
-      canDeleteProduct: false,
-      canToggleStock: false,
-      canToggleCustomName: false,
-      canAddCategory: false,
-      canEditCategory: false,
-      canDeleteCategory: false,
-      canManageOrders: false,
-      canManageSettings: false,
-      canManageUsers: false
-    }
+function buildDefaultUsers() {
+  const envPass = String(process.env.ADMIN_INITIAL_PASSWORD || '').trim();
+  const bootstrapPassword = envPass.length >= 8
+    ? envPass
+    : crypto.randomBytes(12).toString('base64url');
+  if (envPass.length < 8) {
+    console.warn('[DB] Initialized fresh database. Bootstrap admin account created (set ADMIN_INITIAL_PASSWORD in .env or use password reset via SMTP).');
   }
-];
+  return [
+    {
+      id: 'USR-ADMIN',
+      name: 'مدير المتجر العام',
+      email: String(process.env.ADMIN_INITIAL_EMAIL || 'msaawadi2016@gmail.com').trim().toLowerCase(),
+      phone: String(process.env.ADMIN_INITIAL_PHONE || '0550000000').trim(),
+      city: 'الرياض',
+      address: 'حي النرجس، شارع عثمان بن عفان',
+      password: hashPassword(bootstrapPassword),
+      tokenVersion: 1,
+      role: 'admin',
+      createdAt: new Date().toISOString().slice(0, 10),
+      permissions: {
+        categoriesMode: 'all',
+        allowedCategories: [],
+        canAddProduct: true,
+        canEditProduct: true,
+        canDeleteProduct: true,
+        canEditPrice: true,
+        canToggleStock: true,
+        canToggleCustomName: true,
+        canAddCategory: true,
+        canEditCategory: true,
+        canDeleteCategory: true,
+        canManageOrders: true,
+        canManageSettings: true,
+        canManageUsers: true
+      }
+    }
+  ];
+}
 
 const DEFAULT_SETTINGS = {
   storeName: 'الحبيشي لماركات الأحذية',
@@ -371,7 +321,7 @@ function getInitialDb() {
   return {
     products: initialProducts,
     categories: initialCategories,
-    users: DEFAULT_USERS,
+    users: buildDefaultUsers(),
     orders: DEFAULT_ORDERS,
     reviews: DEFAULT_REVIEWS,
     settings: DEFAULT_SETTINGS,
@@ -433,8 +383,17 @@ export function saveDb(data) {
   cachedDb = data;
   if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
   saveDebounceTimer = setTimeout(() => {
+    saveDebounceTimer = null;
     saveDbImmediate(data);
   }, 300);
+}
+
+export function flushPendingSave() {
+  if (saveDebounceTimer && cachedDb) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+    saveDbImmediate(cachedDb);
+  }
 }
 
 // ---------------- PRODUCTS ----------------
@@ -579,41 +538,70 @@ export function reorderCategories(orderedIds) {
 }
 
 // ---------------- ORDERS ----------------
+function formatOrderRecord(order) {
+  if (!order || typeof order !== 'object') return order;
+  const normalizedStatus = normalizeOrderStatus(order.status);
+  const archived = isOrderArchived({ ...order, status: normalizedStatus });
+  return {
+    ...order,
+    status: normalizedStatus,
+    isArchived: archived
+  };
+}
+
 export function getOrders() {
   const db = loadDb();
-  return db.orders || [];
+  return (db.orders || []).map(formatOrderRecord);
 }
 
 export function getOrderById(id) {
   const db = loadDb();
-  return db.orders.find(o => o.id === id) || null;
+  const found = (db.orders || []).find(o => o.id === id) || null;
+  return found ? formatOrderRecord(found) : null;
 }
 
 export function addOrder(orderData) {
   const db = loadDb();
   const orderId = orderData.id || `ORD-${Date.now().toString().slice(-6)}`;
+  const normalizedStatus = normalizeOrderStatus(orderData.status || 'قيد الانتظار');
   const newOrder = {
     ...orderData,
     id: orderId,
-    status: orderData.status || 'pending',
+    status: normalizedStatus,
+    isArchived: isOrderArchived({ ...orderData, status: normalizedStatus }),
     createdAt: orderData.createdAt || new Date().toISOString()
   };
-  db.orders = [newOrder, ...db.orders];
-  saveDb(db);
-  return newOrder;
+  db.orders = [newOrder, ...(db.orders || [])];
+  saveDbImmediate(db);
+  return formatOrderRecord(newOrder);
 }
 
 export function updateOrderStatus(id, status, extra = {}) {
   const db = loadDb();
-  const index = db.orders.findIndex(o => o.id === id);
+  const index = (db.orders || []).findIndex(o => o.id === id);
   if (index === -1) return null;
 
   const current = db.orders[index];
+  const nowIso = new Date().toISOString();
+  const normalizedStatus = status !== undefined && status !== null && String(status).trim()
+    ? normalizeOrderStatus(status)
+    : undefined;
+
   const nextOrder = {
     ...current,
-    ...(status ? { status } : {}),
-    updatedAt: new Date().toISOString()
+    updatedAt: nowIso
   };
+
+  if (extra.archive === true || normalizedStatus === 'منتهية') {
+    nextOrder.status = 'منتهية';
+    nextOrder.isArchived = true;
+    nextOrder.archivedAt = current.archivedAt || nowIso;
+    nextOrder.completedAt = current.completedAt || nowIso;
+  } else if (normalizedStatus !== undefined) {
+    nextOrder.status = normalizedStatus;
+    nextOrder.isArchived = false;
+    delete nextOrder.archivedAt;
+  }
 
   if (extra.shippingCost !== undefined && extra.shippingCost !== null && !Number.isNaN(Number(extra.shippingCost))) {
     const cleanShip = Math.max(0, Math.round(Number(extra.shippingCost)));
@@ -629,18 +617,16 @@ export function updateOrderStatus(id, status, extra = {}) {
   }
 
   db.orders[index] = nextOrder;
-  saveDb(db);
-  return db.orders[index];
+  saveDbImmediate(db);
+  return formatOrderRecord(db.orders[index]);
 }
 
-export function deleteOrder(id) {
-  const db = loadDb();
-  const initialLen = db.orders.length;
-  db.orders = db.orders.filter(o => o.id !== id);
-  if (db.orders.length !== initialLen) {
-    saveDb(db);
-    return true;
-  }
+export function archiveOrder(id) {
+  return updateOrderStatus(id, 'منتهية', { archive: true });
+}
+
+export function deleteOrder() {
+  // Orders are permanently preserved and never deleted (archive instead).
   return false;
 }
 
@@ -689,6 +675,32 @@ export function findUserByIdentifier(identifier) {
   return found ? sanitizeUser(found) : null;
 }
 
+/**
+ * Check if another user (excluding excludeUserId) already owns the given email or phone.
+ */
+export function findConflictingUser({ email = '', phone = '', excludeUserId = null } = {}) {
+  const db = loadDb();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const normPhone = phone ? normalizePhoneDigits(phone) : '';
+
+  for (const u of db.users || []) {
+    if (!u || (excludeUserId && u.id === excludeUserId)) continue;
+    if (cleanEmail) {
+      const uEmail = String(u.email || '').trim().toLowerCase();
+      if (uEmail && uEmail === cleanEmail) {
+        return { field: 'email', user: sanitizeUser(u) };
+      }
+    }
+    if (normPhone && normPhone.length >= 7) {
+      const uPhone = normalizePhoneDigits(u.phone);
+      if (uPhone && uPhone === normPhone) {
+        return { field: 'phone', user: sanitizeUser(u) };
+      }
+    }
+  }
+  return null;
+}
+
 export function addUser(userData) {
   const db = loadDb();
   const rawPassword = userData.password ? String(userData.password).trim() : '';
@@ -696,6 +708,7 @@ export function addUser(userData) {
     ...userData,
     id: userData.id || `USR-${Date.now()}`,
     password: rawPassword ? hashPassword(rawPassword) : '',
+    tokenVersion: Number(userData.tokenVersion) || 1,
     createdAt: userData.createdAt || new Date().toLocaleDateString('ar-SA')
   };
   db.users = [newUser, ...db.users];
@@ -710,15 +723,25 @@ export function updateUser(id, updates) {
 
   const existing = db.users[index];
   const nextUpdates = { ...updates };
+  let shouldBumpTokenVersion = false;
 
   // Hash new password if supplied; preserve existing password if blank/omitted
   if (nextUpdates.password !== undefined) {
     const trimmedPass = String(nextUpdates.password || '').trim();
     if (trimmedPass) {
       nextUpdates.password = hashPassword(trimmedPass);
+      shouldBumpTokenVersion = true;
     } else {
       delete nextUpdates.password;
     }
+  }
+
+  if (nextUpdates.role !== undefined && nextUpdates.role !== existing.role) {
+    shouldBumpTokenVersion = true;
+  }
+
+  if (shouldBumpTokenVersion) {
+    nextUpdates.tokenVersion = (Number(existing.tokenVersion) || 1) + 1;
   }
 
   db.users[index] = {
@@ -738,6 +761,61 @@ export function upgradeUserPasswordHash(id, plainPassword) {
     db.users[index].password = hashPassword(plainPassword);
     saveDb(db);
   }
+}
+
+export function setUserTempResetPassword(id, plainTempPassword, expiresAt) {
+  const db = loadDb();
+  const index = db.users.findIndex(u => u.id === id);
+  if (index === -1) return false;
+  db.users[index].resetTempPasswordHash = hashPassword(plainTempPassword);
+  db.users[index].resetTempPasswordExpiresAt = expiresAt;
+  db.users[index].resetTempPasswordAttempts = 0;
+  saveDb(db);
+  return true;
+}
+
+export function clearUserTempResetPassword(id, markMustChange = false) {
+  const db = loadDb();
+  const index = db.users.findIndex(u => u.id === id);
+  if (index === -1) return null;
+  delete db.users[index].resetTempPasswordHash;
+  delete db.users[index].resetTempPasswordExpiresAt;
+  delete db.users[index].resetTempPasswordAttempts;
+  if (markMustChange) {
+    db.users[index].mustChangePassword = true;
+    db.users[index].tokenVersion = (Number(db.users[index].tokenVersion) || 1) + 1;
+  }
+  saveDb(db);
+  return sanitizeUser(db.users[index]);
+}
+
+export function incrementUserTempResetAttempts(id) {
+  const db = loadDb();
+  const index = db.users.findIndex(u => u.id === id);
+  if (index === -1) return;
+  const next = (Number(db.users[index].resetTempPasswordAttempts) || 0) + 1;
+  if (next >= 5) {
+    delete db.users[index].resetTempPasswordHash;
+    delete db.users[index].resetTempPasswordExpiresAt;
+    delete db.users[index].resetTempPasswordAttempts;
+  } else {
+    db.users[index].resetTempPasswordAttempts = next;
+  }
+  saveDb(db);
+}
+
+export function completePasswordReset(id, plainNewPassword) {
+  const db = loadDb();
+  const index = db.users.findIndex(u => u.id === id);
+  if (index === -1) return null;
+  db.users[index].password = hashPassword(String(plainNewPassword || '').trim());
+  db.users[index].mustChangePassword = false;
+  db.users[index].tokenVersion = (Number(db.users[index].tokenVersion) || 1) + 1;
+  delete db.users[index].resetTempPasswordHash;
+  delete db.users[index].resetTempPasswordExpiresAt;
+  delete db.users[index].resetTempPasswordAttempts;
+  saveDb(db);
+  return sanitizeUser(db.users[index]);
 }
 
 export function deleteUser(id) {

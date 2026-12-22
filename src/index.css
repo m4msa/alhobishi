@@ -454,6 +454,94 @@
   border-color: var(--cat-card-border) !important;
 }
 
+/* Theme-Aware Single-Photo Editorial Split Banners (Hero Card, Category Sections & Lifestyle Banner) */
+.storefront-themed .storefront-hero-card,
+.storefront-themed .storefront-section-banner,
+.storefront-themed .storefront-lifestyle-banner {
+  background: linear-gradient(
+    to left,
+    var(--store-card-bg) 0%,
+    color-mix(in srgb, var(--store-accent) 10%, var(--store-card-bg)) 52%,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 22%, var(--store-card-bg)) 100%
+  ) !important;
+  border-color: color-mix(in srgb, var(--store-accent) 28%, var(--store-border)) !important;
+}
+
+.storefront-themed .storefront-section-banner.section-tone-alt {
+  background: linear-gradient(
+    to left,
+    var(--store-card-bg) 0%,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 12%, var(--store-card-bg)) 52%,
+    color-mix(in srgb, var(--store-accent) 24%, var(--store-card-bg)) 100%
+  ) !important;
+}
+
+.storefront-themed .storefront-banner-seam {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 22%, var(--store-card-bg)) 0%,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 10%, transparent) 60%,
+    transparent 100%
+  ) !important;
+}
+
+.storefront-themed .storefront-section-banner.section-tone-alt .storefront-banner-seam {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--store-accent) 24%, var(--store-card-bg)) 0%,
+    color-mix(in srgb, var(--store-accent) 11%, transparent) 60%,
+    transparent 100%
+  ) !important;
+}
+
+.storefront-themed .storefront-banner-glow {
+  background-color: color-mix(in srgb, var(--store-accent) 22%, transparent) !important;
+}
+
+.storefront-themed .storefront-section-pill {
+  background-color: color-mix(in srgb, var(--store-card-bg) 92%, transparent) !important;
+  color: var(--store-accent) !important;
+  border-color: color-mix(in srgb, var(--store-accent) 30%, var(--store-border)) !important;
+}
+
+.storefront-themed .storefront-section-title {
+  color: var(--cat-title, var(--store-text-primary)) !important;
+}
+
+.storefront-themed .storefront-section-banner:hover .storefront-section-title {
+  color: var(--store-accent) !important;
+}
+
+.storefront-themed .storefront-section-subtitle {
+  color: var(--store-text-secondary) !important;
+}
+
+.storefront-themed .storefront-section-cta {
+  background-color: var(--store-card-bg) !important;
+  color: var(--store-accent) !important;
+  border-color: color-mix(in srgb, var(--store-accent) 32%, var(--store-border)) !important;
+}
+
+.storefront-themed .storefront-section-banner:hover .storefront-section-cta {
+  background-color: var(--store-button-bg) !important;
+  color: var(--store-button-text) !important;
+  border-color: var(--store-button-bg) !important;
+}
+
+.storefront-themed .storefront-lifestyle-banner .lifestyle-badge {
+  background-color: var(--hero-badge-bg, var(--store-accent)) !important;
+  color: var(--hero-badge-text, var(--store-button-text)) !important;
+}
+
+.storefront-themed .storefront-lifestyle-banner .lifestyle-cta-btn {
+  background-color: var(--hero-btn-bg, var(--store-button-bg)) !important;
+  color: var(--hero-btn-text, var(--store-button-text)) !important;
+}
+
+.storefront-themed .storefront-hero-dot-idle {
+  background-color: color-mix(in srgb, var(--hero-dot-active) 35%, transparent) !important;
+}
+
 /* Section 3: Stories Strip & Interactive Video Modal */
 .storefront-themed .story-ring-outer {
   background: linear-gradient(135deg, var(--story-ring), var(--story-ring-2)) !important;
@@ -601,6 +689,140 @@
   color: var(--pinner-trust-text) !important;
 }
 
+/* Unlimited Product Add-on Checkboxes (Follows Active Theme Colors Dynamically) */
+.pinner-addons-title {
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+.pinner-addons-summary {
+  background-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 12%, transparent) !important;
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+  border: 1px solid color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 30%, transparent) !important;
+}
+.pinner-addon-card {
+  background-color: var(--pinner-bg, var(--store-card-bg, #FFFFFF)) !important;
+  border-color: color-mix(in srgb, var(--pinner-border, #E2E8F0) 90%, #CBD5E1) !important;
+  color: var(--pinner-title, var(--store-text-primary, #0F172A)) !important;
+}
+.pinner-addon-card:hover {
+  border-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 55%, transparent) !important;
+}
+.pinner-addon-card.is-selected {
+  background-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 8%, var(--pinner-bg, #FFFFFF)) !important;
+  border-color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+.pinner-addon-checkbox {
+  background-color: var(--pinner-bg, #FFFFFF) !important;
+  border-color: color-mix(in srgb, var(--pinner-title, #64748B) 28%, transparent) !important;
+  color: #FFFFFF !important;
+}
+.pinner-addon-checkbox.is-checked {
+  background-color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+  border-color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+  color: #FFFFFF !important;
+}
+.pinner-addon-label {
+  color: var(--pinner-title, var(--store-text-primary, #0F172A)) !important;
+}
+.pinner-addon-price {
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+
+/* Admin Panel Add-on Builder (Follows Active Admin Theme Colors) */
+.admin-addon-section {
+  background-color: color-mix(in srgb, var(--admin-accent, #DF7E93) 6%, var(--admin-card-bg, #FFFFFF)) !important;
+  border-color: color-mix(in srgb, var(--admin-accent, #DF7E93) 28%, var(--admin-border, #E2E8F0)) !important;
+}
+.admin-addon-accent-text {
+  color: var(--admin-accent, #DF7E93) !important;
+}
+.admin-addon-btn {
+  background-color: var(--admin-accent, #DF7E93) !important;
+  color: var(--admin-accent-text, #FFFFFF) !important;
+}
+.admin-addon-card {
+  background-color: var(--admin-card-bg, #FFFFFF) !important;
+  border-color: color-mix(in srgb, var(--admin-accent, #DF7E93) 25%, var(--admin-border, #E2E8F0)) !important;
+}
+.admin-addon-price-badge {
+  background-color: color-mix(in srgb, var(--admin-accent, #DF7E93) 12%, transparent) !important;
+  color: var(--admin-accent, #DF7E93) !important;
+}
+
+/* "أهدِ من تحب" (Send as a Gift) Card & Modal (Follows Active Store Theme Colors) */
+.pinner-gift-card {
+  background-color: var(--pinner-bg, var(--store-card-bg, #FFFFFF)) !important;
+  border-color: color-mix(in srgb, var(--pinner-border, #E2E8F0) 90%, #CBD5E1) !important;
+}
+.pinner-gift-card-inline {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 6%, var(--pinner-bg, #FFFFFF)),
+    var(--pinner-bg, #FFFFFF)
+  ) !important;
+  border-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 26%, var(--pinner-border, #E2E8F0)) !important;
+}
+.pinner-gift-card-inline:hover {
+  border-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 50%, transparent) !important;
+}
+.pinner-gift-title {
+  color: var(--pinner-title, var(--store-text-primary, #0F172A)) !important;
+}
+.pinner-gift-subtitle {
+  color: var(--pinner-desc, var(--store-text-secondary, #64748B)) !important;
+}
+.pinner-gift-accent {
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+.pinner-gift-outline-btn {
+  background-color: var(--pinner-bg, var(--store-card-bg, #FFFFFF)) !important;
+  border-color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+.pinner-gift-outline-btn:hover {
+  background-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 10%, var(--pinner-bg, #FFFFFF)) !important;
+}
+.pinner-gift-primary-btn {
+  background-color: var(--pinner-cart-bg, var(--pinner-price, var(--store-accent, #DF7E93))) !important;
+  color: var(--pinner-cart-text, #FFFFFF) !important;
+}
+.pinner-gift-modal {
+  background-color: var(--pinner-bg, var(--store-card-bg, #FFFFFF)) !important;
+  border-color: var(--pinner-border, var(--store-border, #E2E8F0)) !important;
+}
+.pinner-gift-modal-header,
+.pinner-gift-modal-footer {
+  border-color: color-mix(in srgb, var(--pinner-border, #E2E8F0) 85%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 4%, var(--pinner-bg, #FFFFFF)) !important;
+}
+.pinner-gift-icon-box {
+  background-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 14%, transparent) !important;
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+.pinner-gift-banner {
+  background-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 8%, var(--pinner-bg, #FFFFFF)) !important;
+  border-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 28%, transparent) !important;
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+.pinner-gift-input {
+  background-color: var(--store-alt-bg, #F8FAFC) !important;
+  border-color: color-mix(in srgb, var(--pinner-border, #CBD5E1) 85%, #CBD5E1) !important;
+  color: var(--pinner-title, #0F172A) !important;
+}
+.pinner-gift-input:focus {
+  border-color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+.pinner-gift-chip {
+  background-color: var(--pinner-bg, #FFFFFF) !important;
+  border-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 28%, transparent) !important;
+  color: var(--pinner-desc, #475569) !important;
+}
+.pinner-gift-chip.is-active,
+.pinner-gift-chip:hover {
+  background-color: color-mix(in srgb, var(--pinner-price, var(--store-accent, #DF7E93)) 12%, var(--pinner-bg, #FFFFFF)) !important;
+  border-color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+  color: var(--pinner-price, var(--store-accent, #DF7E93)) !important;
+}
+
 /* Section 6: Discounts, Old Prices, Free Shipping Progress & Coupons */
 .storefront-themed :is(.badge-discount, .badge-discount-inline),
 .storefront-themed .storefront-product-card :is(.badge-discount, .badge-discount-inline),
@@ -682,16 +904,14 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.22s ease-out;
 }
 
 /* Hide all scrollbars globally for an app-like native mobile experience */
@@ -716,4 +936,72 @@
 .no-scrollbar {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
+}
+
+/* Balanced mid-compact mobile layout for Admin Dashboard (< 640px only; desktop untouched) */
+@media (max-width: 639px) {
+  .admin-dashboard-shell {
+    font-size: 12px;
+  }
+
+  .admin-dashboard-shell .admin-tab-bar button {
+    padding: 0.42rem 0.65rem;
+    font-size: 11px;
+    border-radius: 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .admin-dashboard-shell .admin-tab-bar button svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .admin-dashboard-shell .rounded-3xl {
+    border-radius: 1rem;
+  }
+
+  .admin-dashboard-shell .p-5,
+  .admin-dashboard-shell .p-6,
+  .admin-dashboard-shell .p-8 {
+    padding: 0.75rem;
+  }
+
+  .admin-dashboard-shell .p-4 {
+    padding: 0.6rem;
+  }
+
+  .admin-dashboard-shell .space-y-6 > :not([hidden]) ~ :not([hidden]),
+  .admin-dashboard-shell .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.75rem;
+  }
+
+  .admin-dashboard-shell table th,
+  .admin-dashboard-shell table td {
+    padding: 0.45rem 0.5rem;
+    font-size: 11px;
+  }
+
+  .admin-dashboard-shell table img {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+  }
+
+  .admin-dashboard-shell h3 {
+    font-size: 0.9rem;
+    line-height: 1.3;
+  }
+
+  .admin-dashboard-shell h4 {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+
+  .admin-dashboard-shell input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .admin-dashboard-shell select,
+  .admin-dashboard-shell textarea {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+    font-size: 11.5px;
+  }
 }

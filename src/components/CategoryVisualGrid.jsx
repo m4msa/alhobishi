@@ -1,5 +1,5 @@
 import React, { memo, useMemo } from 'react';
-import { CORE_VISUAL_SECTIONS, handleImageError } from '../utils/catalogUtils';
+import { CORE_VISUAL_SECTIONS, handleImageError, ensureLocalStoreImage } from '../utils/catalogUtils';
 
 /**
  * CategoryVisualGrid renders an attractive visual grid of the store's primary baby categories
@@ -11,14 +11,14 @@ function CategoryVisualGrid({
   activeCategory = '', 
   onSelectCategory 
 }) {
-  // Dynamically resolve section title and imagery from categories state
+  // Dynamically resolve section title and local imagery from categories state
   const visualCards = useMemo(() => {
     return CORE_VISUAL_SECTIONS.map((section) => {
       const foundCat = categories.find((c) => c.id === section.id);
       return {
         id: section.id,
         name: foundCat?.name || section.defaultName,
-        image: foundCat?.image || section.defaultImage,
+        image: ensureLocalStoreImage(foundCat?.cardImage || foundCat?.image, section.defaultImage),
       };
     });
   }, [categories]);
@@ -57,11 +57,11 @@ function CategoryVisualGrid({
                   handleCardClick(card.id);
                 }
               }}
-              title={`تصفح كافة منتجات ${card.name}`}
+              title={`تصفحي كافة منتجات ${card.name}`}
             >
-              {/* Rounded Image Container with full uncropped shoe display */}
+              {/* Rounded Image Container with hover zoom and error fallback */}
               <div 
-                className={`cat-card-frame relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#FFFBEB] border transition-all duration-300 shadow-xs group-hover:shadow-md ${
+                className={`cat-card-frame relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-50 border transition-all duration-300 shadow-xs group-hover:shadow-md ${
                   isSelected 
                     ? 'border-[#B45309] ring-2 ring-amber-200 scale-[1.02]' 
                     : 'border-slate-200/70 hover:border-amber-200'
@@ -69,16 +69,9 @@ function CategoryVisualGrid({
               >
                 <img
                   src={card.image}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-35 pointer-events-none select-none"
-                  loading="lazy"
-                />
-                <img
-                  src={card.image}
                   alt={card.name}
                   onError={handleImageError}
-                  className="relative z-10 w-full h-full object-contain p-1.5 sm:p-2 drop-shadow-sm group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   loading="lazy"
                 />
               </div>

@@ -249,9 +249,9 @@ export const api = {
     });
   },
 
-  async deleteOrder(id) {
-    return request(`/orders/${id}`, {
-      method: 'DELETE'
+  async archiveOrder(id) {
+    return request(`/orders/${id}/archive`, {
+      method: 'PATCH'
     });
   },
 
@@ -356,6 +356,20 @@ export const api = {
     return request('/auth/login', {
       method: 'POST',
       body: { identifier, password }
+    });
+  },
+
+  async forgotPassword(identifier) {
+    return request('/auth/forgot-password', {
+      method: 'POST',
+      body: { identifier }
+    });
+  },
+
+  async setNewPassword(newPassword, confirmPassword) {
+    return request('/auth/set-new-password', {
+      method: 'POST',
+      body: { newPassword, confirmPassword }
     });
   },
 

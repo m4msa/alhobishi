@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { PenTool, Upload, Trash2 } from 'lucide-react';
 import { THREAD_COLORS } from '../utils/catalogUtils';
+import { compressImageFile } from '../utils/mediaCompressor';
 
 /**
  * Reusable embroidery customization section.
@@ -25,9 +26,17 @@ export default function CustomEmbroideryForm({
 }) {
   const fileInputRef = useRef(null);
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    try {
+      if (file.type?.startsWith('image/')) {
+        const res = await compressImageFile(file, 'design');
+        setCustomDesignFile(res.dataUrl);
+        setCustomDesignFileName(file.name);
+        return;
+      }
+    } catch {}
     const reader = new FileReader();
     reader.onload = (event) => {
       setCustomDesignFile(event.target.result);
@@ -49,7 +58,7 @@ export default function CustomEmbroideryForm({
       <div className="flex items-center justify-between">
         <label className={`font-bold text-slate-900 flex items-center gap-1.5 ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>
           <PenTool className="w-4 h-4 text-[#B45309]" />
-          <span>تغليف وإهداء فاخر ونقش الاسم مجاناً:</span>
+          <span>تطريز اسم المولود مجاناً حسب رغبتك:</span>
         </label>
 
         <div className="flex items-center bg-white rounded-xl p-0.5 border border-amber-200 shadow-2xs text-[11px]">
@@ -84,18 +93,18 @@ export default function CustomEmbroideryForm({
         dir={nameLanguage === 'en' ? 'ltr' : 'rtl'}
         placeholder={
           nameLanguage === 'en'
-            ? 'Type engraving / gift name in English (e.g. Fahad / Noura)'
-            : 'اكتب الاسم للنقش أو كرت الإهداء (مثال: فهد / نورة)'
+            ? 'Type baby name in English (e.g. Faisal / Sarah)'
+            : 'اكتب اسم المولود بالعربية (مثال: فيصل / سارة)'
         }
         value={customBabyName}
         onChange={(e) => setCustomBabyName(e.target.value)}
         className="w-full bg-white border border-amber-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none focus:border-[#B45309] focus:ring-2 focus:ring-amber-100 shadow-2xs transition-all"
-        aria-label="الاسم للنقش أو الإهداء"
+        aria-label="اسم المولود للتطريز"
       />
 
       {/* 3. Thread Color Selection */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5 text-xs">
-        <span className="text-slate-700 font-bold">لون الشريط والتغليف الفاخر:</span>
+        <span className="text-slate-700 font-bold">لون خيط التطريز المفضل:</span>
         <div className="flex flex-wrap gap-1.5">
           {threadColors.map((tc) => (
             <button
@@ -132,7 +141,7 @@ export default function CustomEmbroideryForm({
             className="w-full py-2.5 px-3 bg-white hover:bg-amber-100/50 border border-dashed border-amber-300 rounded-xl text-xs font-bold text-[#B45309] flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
           >
             <Upload className="w-4 h-4 text-[#B45309]" />
-            <span>إرفاق صورة أو شعار للإهداء الخاص (اختياري)</span>
+            <span>إرفاق صورة أو باترون لتطريز خاص (اختياري)</span>
           </button>
         ) : (
           <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-emerald-200 shadow-2xs text-xs">
@@ -163,11 +172,11 @@ export default function CustomEmbroideryForm({
       <div className="pt-1">
         <textarea
           rows={2}
-          placeholder="ملاحظات إضافية للتغليف أو المقاس (مثال: تجهيز علبة هدية فاخرة مع كرت إهداء)..."
+          placeholder="ملاحظات إضافية للتفصيل أو مكان التطريز (مثال: كتابة الاسم على البطانية والقبعة بخط الرقعة)..."
           value={customNotes}
           onChange={(e) => setCustomNotes(e.target.value)}
           className="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs outline-none focus:border-[#B45309] text-right shadow-2xs resize-none"
-          aria-label="ملاحظات إضافية للتغليف"
+          aria-label="ملاحظات إضافية للتفصيل"
         />
       </div>
 

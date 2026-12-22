@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Package, ShoppingBag, Plus, Trash2, Edit3, Upload, Image as ImageIcon, 
   DollarSign, FolderPlus, Folder, Layers, Check, Truck, 
   X, LogOut, Store, Eye, EyeOff, Percent, Palette, Video, MessageCircle, Phone, Mail, MapPin, Sparkles,
   Tag, Search, CheckCircle2, AlertTriangle, AlertCircle, Star, Power, ThumbsUp,
   Users, UserCheck, Shield, ShieldCheck, Key, Lock, Unlock, Sliders, CheckSquare, Square, UserPlus, Ruler, Link2,
-  ArrowRight, RotateCcw, ArrowUpDown, ArrowUp, ArrowDown, GripVertical
+  ArrowRight, RotateCcw, ArrowUpDown, ArrowUp, ArrowDown, GripVertical, Printer, Archive, CreditCard, Gift
 } from 'lucide-react';
 import { 
   sanitizeString, 
@@ -14,10 +15,34 @@ import {
   buildWhatsAppUrl, 
   safeOpenExternal 
 } from '../utils/security';
+import {
+  compressImageFile,
+  processVideoFile,
+  formatBytes
+} from '../utils/mediaCompressor';
 import UserPermissionsModal from './UserPermissionsModal';
 import UserEditModal from './UserEditModal';
 import InteractiveColorBox from './InteractiveColorBox';
-import { getPaymentMethodLabel } from '../utils/orderCalculations';
+import OrdersMonthlyReportModal from './OrdersMonthlyReportModal';
+import BannersManagerSection from './BannersManagerSection';
+import {
+  ORDER_STATUS_OPTIONS,
+  getOrderStatusMeta,
+  isOrderArchived,
+  isOrderPending,
+  normalizeOrderStatus
+} from '../utils/orderStatuses';
+import { SECTION_TAGLINES } from './ProductSectionCarousel';
+import {
+  MAX_PAYMENT_FIELDS,
+  MAX_PAYMENT_METHODS,
+  PAYMENT_FIELD_TYPES,
+  getAllPaymentMethods,
+  resolvePaymentMethodsConfig,
+  getPaymentMethodLabel,
+  getDefaultFieldsForMethod
+} from '../utils/paymentMethods';
+import PaymentMethodLogo from './PaymentMethodLogo';
 import {
   DEFAULT_THEME_COLORS,
   PRESET_COLOR_THEMES,
@@ -27,6 +52,7 @@ import {
   getContrastRatio
 } from '../utils/themeColors';
 import { getConfiguredCoupons, formatCouponBenefitLabel } from '../utils/orderCalculations';
+import { normalizeProductAddons, formatAddonPrice, normalizeProductColors } from '../utils/catalogUtils';
 import api from '../services/api';
 import { 
   getEffectivePermissions, 
@@ -62,7 +88,7 @@ const PRESET_COLORS = [
   'بني كراميل'
 ];
 
-const DEFAULT_IMAGE = '/images/shoes/real-mens-rolang-camel.jpg';
+const DEFAULT_IMAGE = '/images/banners/real-hero-mens.jpg';
 const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
 export default function AdminPanel({
@@ -77,6 +103,7 @@ export default function AdminPanel({
   onReorderCategories = () => {},
   orders = [],
   onUpdateOrderStatus = () => {},
+  onArchiveOrder = () => {},
   onLogout = () => {},
   onReturnToStore = () => {},
   storeSettings = {},
@@ -94,7 +121,27 @@ export default function AdminPanel({
   onAuthProvidersUpdated = () => {}
 }) {
   // Navigation Tabs: 'products' | 'categories' | 'orders' | 'users' | 'reviews' | 'branding' | 'discounts' | 'contact'
-  const [activeTab, setActiveTab] = useState('products');
+  const [activeTab, setActiveTabState] = useState(() => {
+    try {
+      return sessionStorage.getItem('angel_admin_active_tab') || 'products';
+    } catch {
+      return 'products';
+    }
+  });
+  const isRestoringFromHistoryRef = useRef(false);
+  const pushedModalHistoryRef = useRef(null);
+  const setActiveTab = (tab, { skipHistory = false } = {}) => {
+    setActiveTabState(tab);
+    try {
+      sessionStorage.setItem('angel_admin_active_tab', tab);
+    } catch {}
+    if (!skipHistory && !isRestoringFromHistoryRef.current && window.history.pushState) {
+      const cur = window.history.state;
+      if (!cur?.admin || cur.tab !== tab || cur.modal) {
+        window.history.pushState({ admin: true, tab, modal: null }, '', window.location.pathname + window.location.hash);
+      }
+    }
+  };
   
   // Feedback toast state with timer cleanup
   const [toastMessage, setToastMessage] = useState('');
@@ -119,16 +166,16 @@ export default function AdminPanel({
   // Safe defaults for settings
   const [settingsForm, setSettingsForm] = useState({
     storeName: storeSettings?.storeName || 'الحبيشي لماركات الأحذية',
-    storeSubtitle: storeSettings?.storeSubtitle || 'Al-Hubaishi Shoes Brands',
-    storeDescription: storeSettings?.storeDescription || 'المتجر الفاخر للأحذية الرجالية والنسائية والأطفال، الكعب، الكوتشات، الصنادل، الجزمات، البواتي والبيادات الأصلية مع أسرع توصيل لجميع المدن.',
+    storeSubtitle: storeSettings?.storeSubtitle || 'الحبيشي لماركات الأحذية',
+    storeDescription: storeSettings?.storeDescription || 'المتجر الفاخر لأطقم استقبال المواليد الملكية، التفصيل حسب الطلب وتطريز اسم المولود مجاناً مع أسرع توصيل لجميع المدن.',
     logoUrl: storeSettings?.logoUrl || '/logo.png',
     ...resolveThemeColors(storeSettings),
-    announcementText: storeSettings?.announcementText || 'شحن سريع لجميع المناطق | استخدم كود GOLD20 لخصم 20% على الماركات المختارة',
-    couponCode: storeSettings?.couponCode || 'GOLD20',
-    couponDiscountPercent: storeSettings?.couponDiscountPercent ?? 20,
+    announcementText: storeSettings?.announcementText || 'شحن مجاني للطلبات الأكثر من 299 ر.ي | استخدمي كود FIRST10 لخصم 10%',
+    couponCode: storeSettings?.couponCode || 'FIRST10',
+    couponDiscountPercent: storeSettings?.couponDiscountPercent ?? 10,
     coupons: getConfiguredCoupons(storeSettings),
-    freeShippingThreshold: storeSettings?.freeShippingThreshold ?? 25000,
-    standardShippingFee: storeSettings?.standardShippingFee ?? 1000,
+    freeShippingThreshold: storeSettings?.freeShippingThreshold ?? 299,
+    standardShippingFee: storeSettings?.standardShippingFee ?? 25,
     autoShippingEnabled: storeSettings?.autoShippingEnabled !== undefined ? Boolean(storeSettings.autoShippingEnabled) : false,
     whatsappNumber: storeSettings?.whatsappNumber ?? '967777711082',
     displayPhoneNumber: storeSettings?.displayPhoneNumber ?? '',
@@ -139,16 +186,19 @@ export default function AdminPanel({
     snapchatUrl: storeSettings?.snapchatUrl ?? '',
     twitterUrl: storeSettings?.twitterUrl ?? '',
     facebookUrl: storeSettings?.facebookUrl ?? '',
-    facebookWomensUrl: storeSettings?.facebookWomensUrl ?? '',
-    telegramUrl: storeSettings?.telegramUrl ?? '',
     youtubeUrl: storeSettings?.youtubeUrl ?? '',
     footerTrustBadgeText: storeSettings?.footerTrustBadgeText ?? '',
     showFooterImportantLinks: Boolean(storeSettings?.showFooterImportantLinks),
     showFooterPaymentMethods: Boolean(storeSettings?.showFooterPaymentMethods),
     taxNumber: storeSettings?.taxNumber ?? '',
     commercialRegister: storeSettings?.commercialRegister ?? '',
-    testimonialsSubtitle: storeSettings?.testimonialsSubtitle ?? 'أكثر من 2500+ عميل يثقون بجودة وأصالة منتجات الحبيشي لماركات الأحذية'
+    testimonialsSubtitle: storeSettings?.testimonialsSubtitle ?? 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الحبيشي لماركات الأحذية',
+    paymentMethodsConfig: resolvePaymentMethodsConfig(storeSettings?.paymentMethodsConfig)
   });
+
+  const [activePaymentConfigMethod, setActivePaymentConfigMethod] = useState('apple-pay');
+  const [newPaymentMethodName, setNewPaymentMethodName] = useState('');
+  const [newPaymentMethodLogo, setNewPaymentMethodLogo] = useState('');
 
   const [activeColorSection, setActiveColorSection] = useState('storefront_layout');
   const [activeColorSlot, setActiveColorSlot] = useState('headerBgColor');
@@ -177,7 +227,8 @@ export default function AdminPanel({
         ...prev,
         ...storeSettings,
         ...resolveThemeColors(storeSettings),
-        coupons: getConfiguredCoupons(storeSettings)
+        coupons: getConfiguredCoupons(storeSettings),
+        paymentMethodsConfig: resolvePaymentMethodsConfig(storeSettings?.paymentMethodsConfig)
       }));
     }
   }, [storeSettings]);
@@ -187,7 +238,7 @@ export default function AdminPanel({
     const nextSettings = {
       ...settingsForm,
       coupons: nextCoupons,
-      couponCode: firstActive?.code || settingsForm.couponCode || 'GOLD20',
+      couponCode: firstActive?.code || settingsForm.couponCode || 'FIRST10',
       couponDiscountPercent: firstActive?.discountPercent ?? settingsForm.couponDiscountPercent ?? 10
     };
     setSettingsForm(nextSettings);
@@ -297,6 +348,124 @@ export default function AdminPanel({
     }
   };
 
+  const updatePaymentMethodEntry = (methodId, updater) => {
+    setSettingsForm((prev) => {
+      const currentMap = resolvePaymentMethodsConfig(prev.paymentMethodsConfig);
+      const currentMethod = currentMap[methodId] || { enabled: true, fields: [] };
+      const updatedMethod = typeof updater === 'function' ? updater(currentMethod) : { ...currentMethod, ...updater };
+      return {
+        ...prev,
+        paymentMethodsConfig: {
+          ...currentMap,
+          [methodId]: updatedMethod
+        }
+      };
+    });
+  };
+
+  const handleAddPaymentField = (methodId, presetType = 'text') => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const existing = Array.isArray(method.fields) ? method.fields : [];
+      if (existing.length >= MAX_PAYMENT_FIELDS) {
+        showToast(`الحد الأقصى هو ${MAX_PAYMENT_FIELDS} حقلاً لكل وسيلة دفع.`);
+        return method;
+      }
+      const nextField = {
+        id: `pf-${methodId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        label:
+          presetType === 'readonly'
+            ? 'رقم الحساب / الآيبان'
+            : presetType === 'image'
+              ? 'صورة إشعار التحويل'
+              : 'الرقم المرجعي للعملية',
+        type: presetType,
+        value: '',
+        placeholder: presetType === 'text' ? 'أدخل الرقم المرجعي هنا...' : '',
+        required: presetType === 'text'
+      };
+      return { ...method, fields: [...existing, nextField] };
+    });
+  };
+
+  const handleUpdatePaymentField = (methodId, fieldIdx, patch) => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const fields = Array.isArray(method.fields) ? [...method.fields] : [];
+      if (!fields[fieldIdx]) return method;
+      const merged = { ...fields[fieldIdx], ...patch };
+      if (merged.type === 'readonly') merged.required = false;
+      fields[fieldIdx] = merged;
+      return { ...method, fields };
+    });
+  };
+
+  const handleMovePaymentField = (methodId, fieldIdx, dir) => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const fields = Array.isArray(method.fields) ? [...method.fields] : [];
+      const targetIdx = fieldIdx + dir;
+      if (targetIdx < 0 || targetIdx >= fields.length) return method;
+      const [moved] = fields.splice(fieldIdx, 1);
+      fields.splice(targetIdx, 0, moved);
+      return { ...method, fields };
+    });
+  };
+
+  const handleDeletePaymentField = (methodId, fieldIdx) => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const fields = Array.isArray(method.fields) ? method.fields.filter((_, i) => i !== fieldIdx) : [];
+      return { ...method, fields };
+    });
+  };
+
+  const handleAddCustomPaymentMethod = () => {
+    const cleanLabel = sanitizeString(newPaymentMethodName, 80);
+    if (!cleanLabel) {
+      showToast('يرجى إدخال اسم وسيلة الدفع الجديدة.');
+      return;
+    }
+    const currentMap = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+    if (Object.keys(currentMap).length >= MAX_PAYMENT_METHODS) {
+      showToast(`الحد الأقصى هو ${MAX_PAYMENT_METHODS} وسيلة دفع.`);
+      return;
+    }
+    const newId = `custom-${Date.now()}`;
+    const nextMap = {
+      ...currentMap,
+      [newId]: {
+        id: newId,
+        label: cleanLabel,
+        logoUrl: sanitizeUrl(newPaymentMethodLogo, ''),
+        isCustom: true,
+        enabled: true,
+        fields: getDefaultFieldsForMethod(newId)
+      }
+    };
+    setSettingsForm((prev) => ({ ...prev, paymentMethodsConfig: nextMap }));
+    setActivePaymentConfigMethod(newId);
+    setNewPaymentMethodName('');
+    setNewPaymentMethodLogo('');
+    showToast(`تمت إضافة وسيلة الدفع "${cleanLabel}" — اضغط حفظ إعدادات الدفع لاعتمادها.`);
+  };
+
+  const handleDeleteCustomPaymentMethod = (methodId) => {
+    const currentMap = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+    if (!currentMap[methodId]?.isCustom) return;
+    const nextMap = { ...currentMap };
+    delete nextMap[methodId];
+    setSettingsForm((prev) => ({ ...prev, paymentMethodsConfig: nextMap }));
+    setActivePaymentConfigMethod('cod');
+    showToast('تم حذف وسيلة الدفع المخصصة — اضغط حفظ إعدادات الدفع لاعتماد التغيير.');
+  };
+
+  const handleSavePaymentMethodsConfig = () => {
+    const resolved = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+    const nextSettings = { ...settingsForm, paymentMethodsConfig: resolved };
+    setSettingsForm(nextSettings);
+    if (typeof onUpdateSettings === 'function') {
+      onUpdateSettings(nextSettings);
+      showToast('تم حفظ إعدادات وسائل الدفع وحقولها المخصصة بنجاح!');
+    }
+  };
+
   const handleSaveSettings = (e) => {
     if (e) e.preventDefault();
     if (typeof onUpdateSettings === 'function') {
@@ -311,9 +480,9 @@ export default function AdminPanel({
         logoUrl: sanitizeUrl(settingsForm.logoUrl, '/logo.png'),
         announcementText: sanitizeString(settingsForm.announcementText, 200),
         couponCode: sanitizeString(settingsForm.couponCode, 30).toUpperCase(),
-        couponDiscountPercent: sanitizeNumber(settingsForm.couponDiscountPercent, { min: 1, max: 90, fallback: 20 }),
-        freeShippingThreshold: sanitizeNumber(settingsForm.freeShippingThreshold, { min: 0, fallback: 25000 }),
-        standardShippingFee: sanitizeNumber(settingsForm.standardShippingFee, { min: 0, fallback: 1000 }),
+        couponDiscountPercent: sanitizeNumber(settingsForm.couponDiscountPercent, { min: 1, max: 90, fallback: 10 }),
+        freeShippingThreshold: sanitizeNumber(settingsForm.freeShippingThreshold, { min: 0, fallback: 299 }),
+        standardShippingFee: sanitizeNumber(settingsForm.standardShippingFee, { min: 0, fallback: 25 }),
         whatsappNumber: sanitizeString(settingsForm.whatsappNumber, 20).replace(/[^0-9]/g, ''),
         displayPhoneNumber: sanitizeString(settingsForm.displayPhoneNumber, 30),
         contactEmail: sanitizeString(settingsForm.contactEmail, 100),
@@ -323,15 +492,14 @@ export default function AdminPanel({
         snapchatUrl: sanitizeUrl(settingsForm.snapchatUrl, ''),
         twitterUrl: sanitizeUrl(settingsForm.twitterUrl, ''),
         facebookUrl: sanitizeUrl(settingsForm.facebookUrl, ''),
-        facebookWomensUrl: sanitizeUrl(settingsForm.facebookWomensUrl, ''),
-        telegramUrl: sanitizeUrl(settingsForm.telegramUrl, ''),
         youtubeUrl: sanitizeUrl(settingsForm.youtubeUrl, ''),
         footerTrustBadgeText: sanitizeString(settingsForm.footerTrustBadgeText, 120),
         showFooterImportantLinks: Boolean(settingsForm.showFooterImportantLinks),
         showFooterPaymentMethods: Boolean(settingsForm.showFooterPaymentMethods),
         taxNumber: sanitizeString(settingsForm.taxNumber, 50),
         commercialRegister: sanitizeString(settingsForm.commercialRegister, 50),
-        testimonialsSubtitle: sanitizeString(settingsForm.testimonialsSubtitle, 250)
+        testimonialsSubtitle: sanitizeString(settingsForm.testimonialsSubtitle, 250),
+        paymentMethodsConfig: resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig)
       };
       onUpdateSettings(sanitizedSettings);
       showToast('تم حفظ إعدادات وألوان الموقع بنجاح وتطبيقها فوراً!');
@@ -545,11 +713,17 @@ export default function AdminPanel({
   const [productStockFilter, setProductStockFilter] = useState('all');
   const [productSort, setProductSort] = useState({ key: null, direction: 'asc' });
 
-  // Long-press drag-and-drop state for reordering categories (touch + mouse)
+  // Long-press & handle drag-and-drop state for reordering categories (touch + mouse)
   const [draggingCatId, setDraggingCatId] = useState(null);
   const [dragOverCatId, setDragOverCatId] = useState(null);
+  const draggingCatIdRef = useRef(null);
+  const dragOverCatIdRef = useRef(null);
   const catLongPressTimerRef = useRef(null);
   const catPointerStartRef = useRef({ x: 0, y: 0 });
+  const safeCategoriesRef = useRef(safeCategories);
+  const onReorderCategoriesRef = useRef(onReorderCategories);
+  safeCategoriesRef.current = safeCategories;
+  onReorderCategoriesRef.current = onReorderCategories;
   const canReorderCats = Boolean(currentOperatorPerms.canEditCategory || currentOperatorPerms.canManageCategories);
 
   const cancelCatLongPress = () => {
@@ -559,44 +733,100 @@ export default function AdminPanel({
     }
   };
 
+  const startCatDrag = (catId) => {
+    cancelCatLongPress();
+    if (navigator.vibrate) navigator.vibrate(25);
+    draggingCatIdRef.current = catId;
+    dragOverCatIdRef.current = catId;
+    setDraggingCatId(catId);
+    setDragOverCatId(catId);
+  };
+
+  const moveCategoryByStep = (catId, direction) => {
+    if (!canReorderCats || !catId) return;
+    const currentOrder = safeCategoriesRef.current.filter((c) => c && c.id !== 'all').map((c) => c.id);
+    const fromIdx = currentOrder.indexOf(catId);
+    const toIdx = fromIdx + direction;
+    if (fromIdx === -1 || toIdx < 0 || toIdx >= currentOrder.length) return;
+    const nextOrder = [...currentOrder];
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+    onReorderCategoriesRef.current(nextOrder);
+  };
+
   useEffect(() => {
     if (!draggingCatId) return;
 
-    const handlePointerMove = (e) => {
-      if (e.cancelable) e.preventDefault();
-      const el = document.elementFromPoint(e.clientX, e.clientY);
+    const updateDragTargetAtPoint = (clientX, clientY) => {
+      // Auto-scroll smoothly when dragging near viewport top/bottom
+      if (clientY < 80) {
+        window.scrollBy(0, -14);
+      } else if (clientY > window.innerHeight - 80) {
+        window.scrollBy(0, 14);
+      }
+      const el = document.elementFromPoint(clientX, clientY);
       const card = el?.closest?.('[data-cat-id]');
       const targetId = card?.getAttribute('data-cat-id');
-      if (targetId && targetId !== dragOverCatId) {
+      if (targetId && targetId !== dragOverCatIdRef.current) {
+        dragOverCatIdRef.current = targetId;
         setDragOverCatId(targetId);
       }
     };
 
-    const handlePointerUp = () => {
-      if (draggingCatId && dragOverCatId && draggingCatId !== dragOverCatId) {
-        const currentOrder = safeCategories.filter((c) => c && c.id !== 'all').map((c) => c.id);
-        const fromIdx = currentOrder.indexOf(draggingCatId);
-        const toIdx = currentOrder.indexOf(dragOverCatId);
+    const handlePointerMove = (e) => {
+      if (e.cancelable) e.preventDefault();
+      updateDragTargetAtPoint(e.clientX, e.clientY);
+    };
+
+    const handleTouchMove = (e) => {
+      if (e.cancelable) e.preventDefault();
+      const touch = e.touches && e.touches[0];
+      if (touch) {
+        updateDragTargetAtPoint(touch.clientX, touch.clientY);
+      }
+    };
+
+    const finishDrag = () => {
+      const fromId = draggingCatIdRef.current;
+      const toId = dragOverCatIdRef.current;
+      if (fromId && toId && fromId !== toId) {
+        const currentOrder = safeCategoriesRef.current.filter((c) => c && c.id !== 'all').map((c) => c.id);
+        const fromIdx = currentOrder.indexOf(fromId);
+        const toIdx = currentOrder.indexOf(toId);
         if (fromIdx !== -1 && toIdx !== -1) {
           const nextOrder = [...currentOrder];
           const [moved] = nextOrder.splice(fromIdx, 1);
           nextOrder.splice(toIdx, 0, moved);
-          onReorderCategories(nextOrder);
+          onReorderCategoriesRef.current(nextOrder);
         }
       }
+      draggingCatIdRef.current = null;
+      dragOverCatIdRef.current = null;
       setDraggingCatId(null);
       setDragOverCatId(null);
     };
 
+    const handlePointerCancel = (e) => {
+      // On mobile touch, ignore spurious pointercancel and let touchend finish the drop
+      if (e && e.pointerType === 'touch') return;
+      finishDrag();
+    };
+
     window.addEventListener('pointermove', handlePointerMove, { passive: false });
-    window.addEventListener('pointerup', handlePointerUp);
-    window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('touchend', finishDrag);
+    window.addEventListener('touchcancel', finishDrag);
+    window.addEventListener('pointercancel', handlePointerCancel);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('touchend', finishDrag);
+      window.removeEventListener('touchcancel', finishDrag);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
-  }, [draggingCatId, dragOverCatId, safeCategories, onReorderCategories]);
+  }, [draggingCatId]);
 
   const handleProductSort = (key) => {
     setProductSort((prev) => {
@@ -644,18 +874,28 @@ export default function AdminPanel({
     });
   }, [filteredProducts, productSort, safeCategories]);
 
-  // Orders Filter & Search
+  // Orders Filter, Search, Archiving & Monthly Report Modal
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
+  const [orderArchiveView, setOrderArchiveView] = useState('active'); // 'active' | 'archived' | 'all'
+  const [isOrdersReportModalOpen, setIsOrdersReportModalOpen] = useState(false);
+
+  const activeOrdersCount = safeOrders.filter(o => o && !isOrderArchived(o)).length;
+  const archivedOrdersCount = safeOrders.filter(o => o && isOrderArchived(o)).length;
 
   const filteredOrders = safeOrders.filter(ord => {
     if (!ord) return false;
+    const archived = isOrderArchived(ord);
+    if (orderArchiveView === 'active' && archived) return false;
+    if (orderArchiveView === 'archived' && !archived) return false;
+
     const cleanSearch = orderSearch.trim().toLowerCase();
     const idMatch = ord.id && ord.id.toLowerCase().includes(cleanSearch);
     const nameMatch = ord.customer?.name && ord.customer.name.toLowerCase().includes(cleanSearch);
     const phoneMatch = ord.customer?.phone && ord.customer.phone.includes(cleanSearch);
     const matchesSearch = !cleanSearch || idMatch || nameMatch || phoneMatch;
-    const matchesStatus = orderStatusFilter === 'all' || ord.status === orderStatusFilter;
+    const ordStatus = normalizeOrderStatus(ord.status);
+    const matchesStatus = orderStatusFilter === 'all' || ordStatus === orderStatusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -687,8 +927,13 @@ export default function AdminPanel({
   const [sizeMode, setSizeMode] = useState('name');
   const [sizeInput, setSizeInput] = useState('');
   const [sizeHex, setSizeHex] = useState('#6366F1');
+  const [sizeLinkedColorName, setSizeLinkedColorName] = useState('');
   const [sizeImageIndex, setSizeImageIndex] = useState(null);
   const [sizeLinkedImageIndex, setSizeLinkedImageIndex] = useState(null);
+
+  // Unlimited add-on checkboxes state ({ id, name, price })
+  const [addonNameInput, setAddonNameInput] = useState('');
+  const [addonPriceInput, setAddonPriceInput] = useState('');
 
   const [productFormError, setProductFormError] = useState('');
   const [productForm, setProductForm] = useState({
@@ -698,14 +943,17 @@ export default function AdminPanel({
     originalPrice: '',
     hasDiscount: false,
     hasCustomName: true,
-    availableSizes: ['40', '41', '42', '43', '44'],
-    availableColors: ['أسود ملكي', 'بني جملي', 'أبيض ناصع', 'ذهبي ملكي'],
+    allowGift: true,
+    giftPrice: '',
+    availableSizes: ['0-3 أشهر', '3-6 أشهر', '6-12 شهر'],
+    availableColors: ['وردي هادئ', 'أزرق سماوي', 'أبيض قطني', 'بيج كريمي'],
+    addonOptions: [],
     images: [],
     video: '',
     primaryMediaType: 'image',
     primaryImageIndex: 0,
     description: '',
-    tags: ['#الحبيشي_للأحذية', '#جديد'],
+    tags: ['#شركة_تجهيز_المواليد', '#جديد'],
     inStock: true
   });
 
@@ -722,7 +970,11 @@ export default function AdminPanel({
   const [categoryName, setCategoryName] = useState('');
   const [categoryStoryName, setCategoryStoryName] = useState('');
   const [categoryImage, setCategoryImage] = useState('');
+  const [categoryTagline, setCategoryTagline] = useState('');
   const [categorySubtitle, setCategorySubtitle] = useState('');
+  const [categoryType, setCategoryType] = useState('category'); // 'category' | 'banner'
+  const [categoryButtonText, setCategoryButtonText] = useState('تصفحي جميع المنتجات');
+  const [categoryTargetCategory, setCategoryTargetCategory] = useState('all');
   const [categoryFormError, setCategoryFormError] = useState('');
 
   // Selected Order details Modal
@@ -736,8 +988,12 @@ export default function AdminPanel({
           ? Number(selectedOrder.shippingCost)
           : Number(settingsForm.standardShippingFee ?? 25)
       );
+      const latest = safeOrders.find((o) => o && o.id === selectedOrder.id);
+      if (latest && JSON.stringify(latest) !== JSON.stringify(selectedOrder)) {
+        setSelectedOrder(latest);
+      }
     }
-  }, [selectedOrder, settingsForm.standardShippingFee]);
+  }, [selectedOrder, safeOrders, settingsForm.standardShippingFee]);
 
   // Modal Container Refs for Top-Start & Smart Scroll Restoration
   const productModalContainerRef = useRef(null);
@@ -756,21 +1012,104 @@ export default function AdminPanel({
     }
   }, [isCategoryModalOpen]);
 
-  const handleCloseProductModal = () => {
+  const handleCloseProductModal = (fromPopState = false) => {
     setIsProductModalOpen(false);
     const returnPos = savedScrollPosRef.current;
     setTimeout(() => {
       window.scrollTo({ top: returnPos, behavior: 'smooth' });
     }, 60);
+    if (fromPopState !== true && window.history.state?.admin && window.history.state?.modal === 'product') {
+      pushedModalHistoryRef.current = null;
+      window.history.back();
+    } else {
+      pushedModalHistoryRef.current = null;
+    }
   };
 
-  const handleCloseCategoryModal = () => {
+  const handleCloseCategoryModal = (fromPopState = false) => {
     setIsCategoryModalOpen(false);
     const returnPos = savedScrollPosRef.current;
     setTimeout(() => {
       window.scrollTo({ top: returnPos, behavior: 'smooth' });
     }, 60);
+    if (fromPopState !== true && window.history.state?.admin && window.history.state?.modal === 'category') {
+      pushedModalHistoryRef.current = null;
+      window.history.back();
+    } else {
+      pushedModalHistoryRef.current = null;
+    }
   };
+
+  // Sync browser / mobile back button step-by-step inside Admin Panel
+  useEffect(() => {
+    const baseState = window.history.state;
+    if (!baseState || !baseState.admin) {
+      window.history.replaceState(
+        { admin: true, tab: activeTab, modal: null },
+        '',
+        window.location.pathname + window.location.hash
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Push a history entry when opening any full-page editor/modal in Admin Panel
+  useEffect(() => {
+    let openModal = null;
+    if (isProductModalOpen) openModal = 'product';
+    else if (isCategoryModalOpen) openModal = 'category';
+    else if (selectedOrder) openModal = 'order';
+    else if (editingUserForEdit) openModal = 'user-edit';
+
+    if (openModal && pushedModalHistoryRef.current !== openModal) {
+      pushedModalHistoryRef.current = openModal;
+      window.history.pushState(
+        { admin: true, tab: activeTab, modal: openModal },
+        '',
+        window.location.pathname + window.location.hash
+      );
+    } else if (!openModal) {
+      pushedModalHistoryRef.current = null;
+    }
+  }, [isProductModalOpen, isCategoryModalOpen, selectedOrder, editingUserForEdit, activeTab]);
+
+  // Handle browser/phone Back button cleanly: close open modal first, then step back to previous tab
+  useEffect(() => {
+    const handleAdminPopState = (e) => {
+      if (isProductModalOpen) {
+        isRestoringFromHistoryRef.current = true;
+        handleCloseProductModal(true);
+        isRestoringFromHistoryRef.current = false;
+        return;
+      }
+      if (isCategoryModalOpen) {
+        isRestoringFromHistoryRef.current = true;
+        handleCloseCategoryModal(true);
+        isRestoringFromHistoryRef.current = false;
+        return;
+      }
+      if (selectedOrder) {
+        pushedModalHistoryRef.current = null;
+        setSelectedOrder(null);
+        return;
+      }
+      if (editingUserForEdit) {
+        pushedModalHistoryRef.current = null;
+        setEditingUserForEdit(null);
+        return;
+      }
+      const nextState = e.state;
+      if (nextState?.admin && nextState?.tab) {
+        isRestoringFromHistoryRef.current = true;
+        setActiveTab(nextState.tab, { skipHistory: true });
+        isRestoringFromHistoryRef.current = false;
+      }
+    };
+
+    window.addEventListener('popstate', handleAdminPopState);
+    return () => window.removeEventListener('popstate', handleAdminPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isProductModalOpen, isCategoryModalOpen, selectedOrder, editingUserForEdit]);
 
   // Safe Confirmation Modal (Replaces browser confirm)
   const [confirmDialog, setConfirmDialog] = useState({
@@ -780,8 +1119,12 @@ export default function AdminPanel({
     onConfirm: null
   });
 
-  const totalSales = safeOrders.reduce((sum, order) => sum + (Number(order?.total) || 0), 0);
-  const pendingOrdersCount = safeOrders.filter(o => o && (o.status === 'قيد التجهيز' || o.status === 'قيد المراجعة')).length;
+  const totalSales = Math.round(
+    safeOrders
+      .filter(o => o && normalizeOrderStatus(o.status) !== 'ملغي')
+      .reduce((sum, order) => sum + (Number(order?.total) || 0), 0) * 100
+  ) / 100;
+  const pendingOrdersCount = safeOrders.filter(o => isOrderPending(o)).length;
 
   // Handlers for products
   const handleOpenAddProduct = () => {
@@ -794,19 +1137,22 @@ export default function AdminPanel({
     setProductFormError('');
     setProductForm({
       name: '',
-      category: safeCategories.filter(c => c.id !== 'all')[0]?.id || 'mens-shoes',
-      price: '15000',
+      category: safeCategories.filter(c => c && c.id !== 'all' && c.type !== 'banner')[0]?.id || 'baby-clothes',
+      price: '125',
       originalPrice: '',
       hasDiscount: false,
       hasCustomName: true,
-      availableSizes: ['40', '41', '42', '43', '44'],
-      availableColors: ['أسود ملكي', 'بني جملي', 'أبيض ناصع', 'ذهبي ملكي'],
+      allowGift: true,
+      giftPrice: '',
+      availableSizes: ['0-3 أشهر', '3-6 أشهر', '6-12 شهر'],
+      availableColors: ['وردي هادئ', 'أزرق سماوي', 'أبيض قطني', 'بيج كريمي'],
+      addonOptions: [],
       images: [],
       video: '',
       primaryMediaType: 'image',
       primaryImageIndex: 0,
       description: '',
-      tags: ['#الحبيشي_للأحذية', '#جديد'],
+      tags: ['#شركة_تجهيز_المواليد', '#جديد'],
       inStock: true
     });
     setTagInput('');
@@ -818,8 +1164,11 @@ export default function AdminPanel({
     setSizeMode('name');
     setSizeInput('');
     setSizeHex('#6366F1');
+    setSizeLinkedColorName('');
     setSizeImageIndex(null);
     setSizeLinkedImageIndex(null);
+    setAddonNameInput('');
+    setAddonPriceInput('');
     setUrlImageInput('');
     setIsProductModalOpen(true);
   };
@@ -835,22 +1184,25 @@ export default function AdminPanel({
 
     const existingTags = Array.isArray(prod.tags) && prod.tags.length > 0 
       ? prod.tags 
-      : (prod.tag ? [prod.tag.startsWith('#') ? prod.tag : `#${prod.tag}`] : ['#الحبيشي_للأحذية']);
+      : (prod.tag ? [prod.tag.startsWith('#') ? prod.tag : `#${prod.tag}`] : ['#شركة_تجهيز_المواليد']);
     const hasDisc = Boolean(prod.originalPrice && Number(prod.originalPrice) > Number(prod.price));
 
     setProductForm({
       name: prod.name || '',
-      category: prod.category || 'mens-shoes',
+      category: prod.category || 'baby-clothes',
       price: prod.price ?? '',
       originalPrice: prod.originalPrice ?? '',
       hasDiscount: hasDisc,
       hasCustomName: prod.hasCustomName !== false,
+      allowGift: prod.allowGift !== false,
+      giftPrice: prod.giftPrice !== undefined && prod.giftPrice !== null && Number(prod.giftPrice) > 0 ? String(prod.giftPrice) : '',
       availableSizes: Array.isArray(prod.availableSizes) && prod.availableSizes.length > 0 
         ? prod.availableSizes 
-        : ['40', '41', '42', '43', '44'],
+        : ['0-3 أشهر', '3-6 أشهر', '6-12 شهر'],
       availableColors: Array.isArray(prod.availableColors) && prod.availableColors.length > 0 
         ? prod.availableColors 
-        : ['أسود ملكي', 'بني جملي', 'أبيض ناصع', 'ذهبي ملكي'],
+        : ['وردي هادئ', 'أزرق سماوي', 'أبيض قطني', 'بيج كريمي'],
+      addonOptions: normalizeProductAddons(prod.addonOptions),
       images: existingImages,
       video: sanitizeUrl(prod.video, ''),
       primaryMediaType: prod.primaryMediaType || 'image',
@@ -868,8 +1220,11 @@ export default function AdminPanel({
     setSizeMode('name');
     setSizeInput('');
     setSizeHex('#6366F1');
+    setSizeLinkedColorName('');
     setSizeImageIndex(null);
     setSizeLinkedImageIndex(null);
+    setAddonNameInput('');
+    setAddonPriceInput('');
     setUrlImageInput('');
     setIsProductModalOpen(true);
   };
@@ -878,27 +1233,25 @@ export default function AdminPanel({
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
 
-    files.forEach((file) => {
+    for (const file of files) {
       if (!file.type.startsWith('image/')) {
         showToast('تنبيه: يمكن رفع ملفات الصور فقط!');
-        return;
+        continue;
       }
-      if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-        showToast('حجم الصورة كبير جداً! الحد الأقصى 5 ميجابايت لكل صورة.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result;
-        if (typeof result === 'string' && result.startsWith('data:image/')) {
+      compressImageFile(file, 'product')
+        .then((res) => {
           setProductForm(prev => ({
             ...prev,
-            images: [...prev.images, result]
+            images: [...prev.images, res.dataUrl]
           }));
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+          if (res.savingsPercent > 0) {
+            showToast(`تم ضغط الصورة تلقائياً: ${formatBytes(res.originalSize)} ← ${formatBytes(res.compressedSize)} (-${res.savingsPercent}%)`);
+          }
+        })
+        .catch((err) => {
+          showToast(err?.message || 'تعذر معالجة وضغط الصورة.');
+        });
+    }
     e.target.value = '';
   };
 
@@ -923,44 +1276,33 @@ export default function AdminPanel({
     }));
   };
 
-  const MAX_VIDEO_UPLOAD_SIZE_BYTES = 40 * 1024 * 1024; // 40MB
+  const MAX_VIDEO_UPLOAD_SIZE_BYTES = 20 * 1024 * 1024; // 20MB
 
-  const handleVideoFileUpload = (e) => {
+  const handleVideoFileUpload = async (e) => {
     const file = e.target.files && e.target.files[0];
+    e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('video/')) {
-      showToast('تنبيه: يرجى اختيار ملف فيديو صالح من المعرض (MP4, MOV, WebM)!');
-      return;
-    }
-
-    if (file.size > MAX_VIDEO_UPLOAD_SIZE_BYTES) {
-      showToast('حجم الفيديو كبير جداً! الحد الأقصى المسموح به 40 ميجابايت.');
-      return;
-    }
-
     setIsVideoUploading(true);
-    showToast('جارٍ معالجة ورفع الفيديو من المعرض...');
+    showToast('جارٍ فحص ومعالجة الفيديو من المعرض...');
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result;
-      if (typeof result === 'string') {
-        setProductForm(prev => ({
-          ...prev,
-          video: result,
-          primaryMediaType: 'video'
-        }));
-        showToast('تم رفع فيديو المنتج من المعرض بنجاح! 🎬');
+    try {
+      const result = await processVideoFile(file, { maxSizeBytes: MAX_VIDEO_UPLOAD_SIZE_BYTES });
+      setProductForm(prev => ({
+        ...prev,
+        video: result.dataUrl,
+        primaryMediaType: 'video'
+      }));
+      if (result.warning) {
+        showToast(`تم رفع الفيديو (${formatBytes(result.originalSize)}) — ${result.warning}`);
+      } else {
+        showToast(`تم رفع فيديو المنتج بنجاح (${formatBytes(result.originalSize)})! 🎬`);
       }
+    } catch (err) {
+      showToast(err?.message || 'تعذر قراءة ملف الفيديو من الجهاز، يرجى المحاولة مجدداً.');
+    } finally {
       setIsVideoUploading(false);
-    };
-    reader.onerror = () => {
-      showToast('تعذر قراءة ملف الفيديو من الجهاز، يرجى المحاولة مجدداً.');
-      setIsVideoUploading(false);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    }
   };
 
   const handleRemoveVideo = () => {
@@ -1074,8 +1416,33 @@ export default function AdminPanel({
     }
 
     const currentSizes = Array.isArray(productForm.availableSizes) ? productForm.availableSizes : [];
-    if (currentSizes.some(s => (typeof s === 'string' ? s : s.name) === cleanName)) {
-      showToast(`المقاس "${cleanName}" مضاف بالفعل!`);
+    const normalizedAvailableColors = normalizeProductColors(productForm.availableColors);
+    const matchedLinkedColor = sizeMode === 'color'
+      ? normalizedAvailableColors.find(c => c.name === sizeLinkedColorName) || null
+      : null;
+
+    if (sizeMode === 'color') {
+      if (normalizedAvailableColors.length === 0) {
+        showToast('يرجى إضافة لون واحد على الأقل في قسم «الألوان المتوفرة» بالأعلى أولاً لربط المقاس به.');
+        return;
+      }
+      if (!matchedLinkedColor) {
+        showToast('يرجى اختيار أحد الألوان المضافة بالأعلى لربط هذا المقاس به.');
+        return;
+      }
+    }
+
+    const isDuplicateSize = currentSizes.some(s => {
+      const existingName = typeof s === 'string' ? s : s.name;
+      const existingColor = typeof s === 'object' ? (s.linkedColorName || '') : '';
+      return existingName === cleanName && existingColor === (matchedLinkedColor?.name || '');
+    });
+    if (isDuplicateSize) {
+      showToast(
+        matchedLinkedColor
+          ? `المقاس "${cleanName}" المرتبط باللون "${matchedLinkedColor.name}" مضاف بالفعل!`
+          : `المقاس "${cleanName}" مضاف بالفعل!`
+      );
       return;
     }
 
@@ -1089,16 +1456,26 @@ export default function AdminPanel({
         finalImageIndex = idx;
         finalImageUrl = currentImages[idx];
       }
-    } else if (sizeLinkedImageIndex !== null && currentImages[sizeLinkedImageIndex]) {
+    } else if (sizeMode === 'name' && sizeLinkedImageIndex !== null && currentImages[sizeLinkedImageIndex]) {
       finalImageIndex = sizeLinkedImageIndex;
       finalImageUrl = currentImages[sizeLinkedImageIndex];
+    } else if (sizeMode === 'color' && matchedLinkedColor) {
+      // Image linking belongs on the Color itself; inherit its image if present
+      if (typeof matchedLinkedColor.imageIndex === 'number' && currentImages[matchedLinkedColor.imageIndex]) {
+        finalImageIndex = matchedLinkedColor.imageIndex;
+        finalImageUrl = currentImages[matchedLinkedColor.imageIndex];
+      } else if (matchedLinkedColor.imageUrl) {
+        finalImageUrl = matchedLinkedColor.imageUrl;
+      }
     }
 
     const newSizeObj = {
       id: `sz-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       name: cleanName,
       type: sizeMode, // 'name' | 'color' | 'image'
-      hex: sizeMode === 'color' ? (presetHex || sizeHex || '#6366F1') : null,
+      hex: sizeMode === 'color' ? (matchedLinkedColor?.hex || presetHex || sizeHex || '#B45309') : null,
+      linkedColorName: matchedLinkedColor ? matchedLinkedColor.name : null,
+      linkedColorBg: matchedLinkedColor ? (matchedLinkedColor.bg || null) : null,
       imageUrl: finalImageUrl,
       imageIndex: finalImageIndex
     };
@@ -1109,9 +1486,14 @@ export default function AdminPanel({
     }));
 
     setSizeInput('');
+    setSizeLinkedColorName('');
     setSizeImageIndex(null);
     setSizeLinkedImageIndex(null);
-    showToast(`تمت إضافة المقاس "${cleanName}" بنجاح!`);
+    showToast(
+      matchedLinkedColor
+        ? `تمت إضافة المقاس "${cleanName}" وربطه باللون "${matchedLinkedColor.name}" بنجاح!`
+        : `تمت إضافة المقاس "${cleanName}" بنجاح!`
+    );
   };
 
   const handleRemoveSize = (sizeToRemove) => {
@@ -1119,13 +1501,66 @@ export default function AdminPanel({
       showToast('ليس لديك صلاحية لحذف مقاسات هذا المنتج!');
       return;
     }
+    const targetId = typeof sizeToRemove === 'object' ? sizeToRemove.id : null;
     const targetName = typeof sizeToRemove === 'string' ? sizeToRemove : sizeToRemove.name;
+    const targetLinkedColor = typeof sizeToRemove === 'object' ? (sizeToRemove.linkedColorName || '') : '';
     setProductForm(prev => ({
       ...prev,
       availableSizes: (Array.isArray(prev.availableSizes) ? prev.availableSizes : []).filter(s => {
+        if (targetId && typeof s === 'object' && s.id) {
+          return s.id !== targetId;
+        }
         const name = typeof s === 'string' ? s : s.name;
-        return name !== targetName;
+        const linked = typeof s === 'object' ? (s.linkedColorName || '') : '';
+        return !(name === targetName && linked === targetLinkedColor);
       })
+    }));
+  };
+
+  // Unlimited add-on options handlers
+  const handleAddAddonOption = () => {
+    const cleanName = sanitizeString(addonNameInput, 120);
+    if (!cleanName) {
+      showToast('يرجى كتابة اسم الخيار الإضافي أولاً.');
+      return;
+    }
+    const parsedPrice = Number(addonPriceInput);
+    const cleanPrice = Number.isFinite(parsedPrice) && parsedPrice > 0
+      ? Math.round(parsedPrice * 100) / 100
+      : 0;
+    const newAddon = {
+      id: `addon-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: cleanName,
+      price: cleanPrice
+    };
+    setProductForm((prev) => ({
+      ...prev,
+      addonOptions: [...(Array.isArray(prev.addonOptions) ? prev.addonOptions : []), newAddon]
+    }));
+    setAddonNameInput('');
+    setAddonPriceInput('');
+  };
+
+  const handleUpdateAddonOption = (addonId, field, value) => {
+    setProductForm((prev) => ({
+      ...prev,
+      addonOptions: (Array.isArray(prev.addonOptions) ? prev.addonOptions : []).map((item) => {
+        if (item.id !== addonId) return item;
+        if (field === 'price') {
+          const num = Number(value);
+          return { ...item, price: value === '' ? '' : (Number.isFinite(num) && num >= 0 ? num : 0) };
+        }
+        return { ...item, name: value };
+      })
+    }));
+  };
+
+  const handleRemoveAddonOption = (addonId) => {
+    setProductForm((prev) => ({
+      ...prev,
+      addonOptions: (Array.isArray(prev.addonOptions) ? prev.addonOptions : []).filter(
+        (item) => item.id !== addonId
+      )
     }));
   };
 
@@ -1157,7 +1592,7 @@ export default function AdminPanel({
     const productPayload = {
       id: editingProduct ? editingProduct.id : Date.now(),
       name: cleanName,
-      category: sanitizeString(productForm.category, 50) || 'mens-shoes',
+      category: sanitizeString(productForm.category, 50) || 'baby-clothes',
       price: cleanPrice,
       originalPrice: cleanOriginalPrice,
       rating: editingProduct ? (editingProduct.rating || 5.0) : 5.0,
@@ -1172,8 +1607,13 @@ export default function AdminPanel({
       tag: productForm.tags[0] ? sanitizeString(productForm.tags[0].replace('#', ''), 20) : 'مميز',
       inStock: Boolean(productForm.inStock),
       hasCustomName: Boolean(productForm.hasCustomName),
+      allowGift: productForm.allowGift !== false,
+      giftPrice: productForm.allowGift !== false && productForm.giftPrice !== ''
+        ? Math.max(0, Math.round((Number(productForm.giftPrice) || 0) * 100) / 100)
+        : 0,
       availableSizes: productForm.availableSizes,
-      availableColors: productForm.availableColors
+      availableColors: productForm.availableColors,
+      addonOptions: normalizeProductAddons(productForm.addonOptions)
     };
 
     if (editingProduct) {
@@ -1187,49 +1627,61 @@ export default function AdminPanel({
     handleCloseProductModal();
   };
 
-  // Category Submit
+  // Category / Ad Banner Submit
   const handleCategorySubmit = (e) => {
     e.preventDefault();
     setCategoryFormError('');
 
-    const cleanCatName = sanitizeString(categoryName, 80);
-    const cleanStoryName = sanitizeString(categoryStoryName, 40) || cleanCatName;
-    const cleanSubtitle = sanitizeString(categorySubtitle, 200);
+    const isBanner = categoryType === 'banner';
+    const cleanCatName = sanitizeString(categoryName, isBanner ? 160 : 80);
+    const cleanStoryName = isBanner ? 'إعلان' : (sanitizeString(categoryStoryName, 40) || cleanCatName);
+    const cleanTagline = sanitizeString(categoryTagline, 140);
+    const cleanSubtitle = sanitizeString(categorySubtitle, isBanner ? 320 : 200);
     const cleanCatImage = sanitizeUrl(categoryImage, '');
+    const cleanBtnText = isBanner ? (sanitizeString(categoryButtonText, 60) || 'تصفحي جميع المنتجات') : '';
+    const cleanTargetCat = isBanner ? (sanitizeString(categoryTargetCategory, 80) || 'all') : '';
 
     if (!cleanCatName) {
-      setCategoryFormError('يرجى إدخال اسم القسم.');
+      setCategoryFormError(isBanner ? 'يرجى إدخال عنوان البنر الإعلاني.' : 'يرجى إدخال اسم القسم.');
       return;
     }
+
+    const payload = {
+      type: isBanner ? 'banner' : 'category',
+      name: cleanCatName,
+      storyName: cleanStoryName,
+      tagline: cleanTagline,
+      image: cleanCatImage,
+      subtitle: cleanSubtitle,
+      ...(isBanner ? { buttonText: cleanBtnText, targetCategory: cleanTargetCat } : {})
+    };
 
     if (editingCategory) {
       if (typeof onUpdateCategory === 'function') {
         onUpdateCategory({
           ...editingCategory,
-          name: cleanCatName,
-          storyName: cleanStoryName,
-          image: cleanCatImage,
-          subtitle: cleanSubtitle
+          ...payload
         });
       }
-      showToast(`تم تحديث قسم "${cleanCatName}" بنجاح!`);
+      showToast(isBanner ? `تم تحديث البنر الإعلاني "${cleanCatName}" بنجاح!` : `تم تحديث قسم "${cleanCatName}" بنجاح!`);
     } else {
-      const newId = 'cat-' + Date.now();
+      const newId = (isBanner ? 'banner-' : 'cat-') + Date.now();
       if (typeof onAddCategory === 'function') {
         onAddCategory({
           id: newId,
-          name: cleanCatName,
-          storyName: cleanStoryName,
-          image: cleanCatImage,
-          subtitle: cleanSubtitle
+          ...payload
         });
       }
-      showToast(`تم إنشاء قسم جديد "${cleanCatName}" بنجاح!`);
+      showToast(isBanner ? `تم إضافة البنر الإعلاني "${cleanCatName}" بنجاح!` : `تم إنشاء قسم جديد "${cleanCatName}" بنجاح!`);
     }
     setCategoryName('');
     setCategoryStoryName('');
+    setCategoryTagline('');
     setCategoryImage('');
     setCategorySubtitle('');
+    setCategoryType('category');
+    setCategoryButtonText('تصفحي جميع المنتجات');
+    setCategoryTargetCategory('all');
     handleCloseCategoryModal();
   };
 
@@ -1241,7 +1693,7 @@ export default function AdminPanel({
     }
     const phone = ord.customer.phone;
     const itemsText = (Array.isArray(ord.items) ? ord.items : [])
-      .map(it => `• ${it.name} (كمية: ${it.quantity}${it.customBabyName ? `، تخصيص: "${it.customBabyName}"` : ''}${it.selectedSize ? `، مقاس: ${it.selectedSize}` : ''})`)
+      .map(it => `• ${it.name} (كمية: ${it.quantity}${it.customBabyName ? `، تطريز: "${it.customBabyName}"` : ''}${it.selectedSize ? `، مقاس: ${it.selectedSize}` : ''})`)
       .join('\n');
 
     const message = `مرحباً ${ord.customer?.name || 'عميلنا العزيز'}، معك متجر ${settingsForm.storeName}.\n\nبخصوص طلبك رقم (${ord.id}) بقيمة ${ord.total} ر.ي:\n${itemsText}\n\nعنوان التوصيل: ${ord.customer?.city || ''} - ${ord.customer?.address || ''}\nحالة الطلب الحالية: ${ord.status || 'قيد التجهيز'}\n\nهل تود تأكيد شحن الطلب؟`;
@@ -1250,40 +1702,50 @@ export default function AdminPanel({
     safeOpenExternal(waUrl);
   };
 
+  useEffect(() => {
+    const anyFullPageOpen = isProductModalOpen || isCategoryModalOpen || Boolean(selectedOrder) || confirmDialog.isOpen;
+    if (!anyFullPageOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isProductModalOpen, isCategoryModalOpen, selectedOrder, confirmDialog.isOpen]);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-7 select-none animate-fadeIn">
+    <div className="admin-dashboard-shell max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2.5 sm:py-6 space-y-3 sm:space-y-7 select-none">
       
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-bounce">
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-bounce">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* 1. Header Bar: Profile & Action buttons */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 sm:gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-xs font-extrabold text-slate-500">مركز القيادة والتحكم الشامل 100%</span>
-            <span className="text-[11px] font-mono bg-amber-50 text-brand-700 px-2.5 py-0.5 rounded-md font-bold border border-amber-100">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-[10.5px] sm:text-xs font-extrabold text-slate-500">مركز القيادة والتحكم الشامل 100%</span>
+            <span className="text-[10px] sm:text-[11px] font-mono bg-amber-50 text-brand-700 px-2 py-0.5 rounded-md font-bold border border-amber-100">
               {settingsForm.storeName}
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+          <h2 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1">
             لوحة إدارة المتجر - تحكم المبرمج الكامل
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-[10.5px] sm:text-xs text-slate-500 mt-0.5 leading-snug">
             بضغطات بسيطة يمكنك تعديل الألوان، الأسماء، المنتجات، الأقسام، الشحن، والكوبونات بكل حرية وأمان.
           </p>
           {currentUser && (
-            <div className="mt-2.5 flex items-center gap-2 flex-wrap text-xs">
+            <div className="mt-1.5 sm:mt-2.5 flex items-center gap-1.5 sm:gap-2 flex-wrap text-[10.5px] sm:text-xs">
               <span className="font-bold text-slate-400">المستخدم الحالي:</span>
-              <span className="font-bold text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+              <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
                 {currentUser.name}
               </span>
-              <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+              <span className={`text-[10px] sm:text-[11px] font-black px-2 py-0.5 rounded-full border ${
                 currentUser.role === 'admin' 
                   ? 'bg-purple-50 text-purple-700 border-purple-200' 
                   : 'bg-sky-50 text-sky-700 border-sky-200'
@@ -1291,7 +1753,7 @@ export default function AdminPanel({
                 {ROLE_PRESETS[currentUser.role]?.label || currentUser.role}
               </span>
               {currentUser.email && (
-                <span className="font-mono text-slate-400 text-[11px] dir-ltr">
+                <span className="font-mono text-slate-400 text-[10px] sm:text-[11px] dir-ltr">
                   ({currentUser.email})
                 </span>
               )}
@@ -1299,93 +1761,104 @@ export default function AdminPanel({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {isAllowedOrders && (
+            <button
+              type="button"
+              onClick={() => setIsOrdersReportModalOpen(true)}
+              className="flex items-center gap-1.5 sm:gap-2 bg-[#B45309] hover:bg-[#92400E] text-white px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-black transition-all shadow-xs active:scale-95 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>تقارير وطباعة PDF</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onReturnToStore}
-            className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs active:scale-95"
+            className="flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-bold transition-all shadow-xs active:scale-95"
           >
-            <Store className="w-4 h-4 text-brand-600" />
+            <Store className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-600" />
             <span>معاينة المتجر المباشر</span>
           </button>
 
           <button
             type="button"
             onClick={onLogout}
-            className="flex items-center gap-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all active:scale-95"
+            className="flex items-center gap-1.5 sm:gap-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-bold transition-all active:scale-95"
             title="تسجيل خروج"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>خروج</span>
           </button>
         </div>
       </div>
 
       {/* 2. Quick Overview Stats Cards (Strictly Permitted Cards Only) */}
-      <div className="flex flex-wrap gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-4">
         {isAllowedOrders && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">إجمالي المبيعات</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{totalSales} ر.ي</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">إجمالي المبيعات</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{totalSales} ر.ي</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <DollarSign className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <DollarSign className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedOrders && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">الطلبات المسجلة</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeOrders.length} طلب</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">الطلبات المسجلة</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeOrders.length} طلب</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
-              <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedProducts && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">المنتجات المعروضة</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeProducts.length} منتج</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">المنتجات المعروضة</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeProducts.length} منتج</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-              <Package className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+              <Package className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedCategories && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">الأقسام النشطة</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeCategories.filter(c => c && c.id !== 'all').length} قسم</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">الأقسام النشطة</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeCategories.filter(c => c && c.id !== 'all').length} قسم</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-              <Layers className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedReviews && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">التقييمات والتعليقات</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeReviews.length} تقييم</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">التقييمات والتعليقات</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeReviews.length} تقييم</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Star className="w-5 h-5 sm:w-6 sm:h-6 fill-amber-400" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Star className="w-4 h-4 sm:w-6 sm:h-6 fill-amber-400" />
             </div>
           </div>
         )}
       </div>
 
       {/* 3. Main Navigation Tab Bar (Strict Zero-Visibility: Only Authorized Tabs) */}
-      <div className="bg-white p-2 rounded-3xl border border-slate-200/80 shadow-xs overflow-x-auto scrollbar-none">
+      <div className="admin-tab-bar bg-white p-1.5 sm:p-2 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-1.5 min-w-max">
           {isAllowedProducts && (
             <button
@@ -1501,7 +1974,7 @@ export default function AdminPanel({
               }`}
             >
               <Tag className="w-4 h-4" />
-              <span>الشحن والكوبونات والعروض</span>
+              <span>الشحن والدفع والكوبونات</span>
             </button>
           )}
 
@@ -1559,7 +2032,7 @@ export default function AdminPanel({
               <button
                 type="button"
                 onClick={handleOpenAddProduct}
-                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-5 py-2.5 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95 shrink-0"
+                className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-5 py-2.5 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95 shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 <span>إضافة منتج جديد</span>
@@ -1587,7 +2060,7 @@ export default function AdminPanel({
                 className="w-full bg-white border border-slate-200 rounded-2xl px-3 py-2.5 text-xs font-bold outline-none focus:border-brand-500 shadow-2xs text-slate-700"
               >
                 <option value="all">جميع الأقسام ({safeProducts.length})</option>
-                {safeCategories.filter(c => c && c.id !== 'all').map(cat => (
+                {safeCategories.filter(c => c && c.id !== 'all' && c.type !== 'banner').map(cat => (
                   <option key={cat.id} value={cat.id}>قسم: {cat.name}</option>
                 ))}
               </select>
@@ -1715,7 +2188,7 @@ export default function AdminPanel({
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
                           prod.hasCustomName ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-600'
                         }`}>
-                          {prod.hasCustomName ? 'تغليف وإهداء' : 'قياسي'}
+                          {prod.hasCustomName ? 'تطريز اسم' : 'بدون تطريز'}
                         </span>
                       </td>
                       <td className="p-4">
@@ -1817,28 +2290,71 @@ export default function AdminPanel({
               )}
             </div>
             {(currentOperatorPerms.canAddCategory || currentOperatorPerms.canManageCategories) && (
-              <button
-                type="button"
-                onClick={() => {
-                  savedScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
-                  setEditingCategory(null);
-                  setCategoryName('');
-                  setCategoryStoryName('');
-                  setCategoryImage('');
-                  setCategorySubtitle('');
-                  setCategoryFormError('');
-                  setIsCategoryModalOpen(true);
-                }}
-                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-5 py-2.5 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95 shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>إضافة صنف جديد</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    savedScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
+                    setEditingCategory(null);
+                    setCategoryType('category');
+                    setCategoryName('');
+                    setCategoryStoryName('');
+                    setCategoryImage('');
+                    setCategoryTagline('');
+                    setCategorySubtitle('');
+                    setCategoryButtonText('تصفحي جميع المنتجات');
+                    setCategoryTargetCategory('all');
+                    setCategoryFormError('');
+                    setIsCategoryModalOpen(true);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--admin-accent, #B45309)',
+                    color: 'var(--admin-accent-text, #FFFFFF)'
+                  }}
+                  className="hover:opacity-90 font-bold px-4 py-2.5 rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-md transition-all hover:scale-[1.03] active:scale-95 shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>إضافة صنف جديد</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    savedScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
+                    setEditingCategory(null);
+                    setCategoryType('banner');
+                    setCategoryName('');
+                    setCategoryStoryName('إعلان');
+                    setCategoryImage('');
+                    setCategoryTagline('الحبيشي لماركات الأحذية • إب');
+                    setCategorySubtitle('');
+                    setCategoryButtonText('تصفحي جميع المنتجات');
+                    setCategoryTargetCategory('all');
+                    setCategoryFormError('');
+                    setIsCategoryModalOpen(true);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--admin-modal-header-bg, #0F172A)',
+                    color: '#FFFFFF'
+                  }}
+                  className="hover:opacity-90 font-bold px-4 py-2.5 rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-md transition-all hover:scale-[1.03] active:scale-95 shrink-0 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" style={{ color: 'var(--admin-accent, #FCD34D)' }} />
+                  <span>إضافة بانر إعلاني</span>
+                </button>
+              </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {safeCategories.filter(c => c && c.id !== 'all').map((cat, catIdx) => {
+          {/* Homepage Promotional Banners Editor (Hero Carousel + Mid-Page Banner) */}
+          <BannersManagerSection
+            storeSettings={storeSettings}
+            categories={safeCategories}
+            onSaveSettings={onUpdateSettings}
+            showToast={showToast}
+          />
+
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
+            {safeCategories.filter(c => c && c.id !== 'all').map((cat, catIdx, visibleCats) => {
               const productCount = safeProducts.filter(p => p && p.category === cat.id).length;
               const isDragging = draggingCatId === cat.id;
               const isDragTarget = draggingCatId && draggingCatId !== cat.id && dragOverCatId === cat.id;
@@ -1846,26 +2362,36 @@ export default function AdminPanel({
                 <div
                   key={cat.id}
                   data-cat-id={cat.id}
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     if (!canReorderCats || e.button > 0 || e.target.closest('button')) return;
+                    if (e.target.closest('[data-cat-drag-handle]')) {
+                      if (e.cancelable) e.preventDefault();
+                      startCatDrag(cat.id);
+                      return;
+                    }
                     catPointerStartRef.current = { x: e.clientX, y: e.clientY };
                     cancelCatLongPress();
                     catLongPressTimerRef.current = setTimeout(() => {
-                      if (navigator.vibrate) navigator.vibrate(25);
-                      setDraggingCatId(cat.id);
-                      setDragOverCatId(cat.id);
-                    }, 320);
+                      startCatDrag(cat.id);
+                    }, 300);
                   }}
                   onPointerMove={(e) => {
-                    if (draggingCatId || !catLongPressTimerRef.current) return;
+                    if (draggingCatIdRef.current || !catLongPressTimerRef.current) return;
                     const dx = Math.abs(e.clientX - catPointerStartRef.current.x);
                     const dy = Math.abs(e.clientY - catPointerStartRef.current.y);
-                    if (dx > 10 || dy > 10) cancelCatLongPress();
+                    if (dx > 14 || dy > 14) cancelCatLongPress();
                   }}
                   onPointerUp={cancelCatLongPress}
                   onPointerCancel={cancelCatLongPress}
-                  onContextMenu={(e) => { if (draggingCatId) e.preventDefault(); }}
-                  style={draggingCatId ? { touchAction: 'none' } : undefined}
+                  onContextMenu={(e) => { if (canReorderCats) e.preventDefault(); }}
+                  style={{
+                    WebkitTouchCallout: 'none',
+                    WebkitUserSelect: 'none',
+                    userSelect: 'none',
+                    touchAction: draggingCatId ? 'none' : 'pan-y'
+                  }}
                   className={`bg-white rounded-3xl border overflow-hidden transition-all flex flex-col justify-between select-none ${
                     canReorderCats ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
@@ -1877,19 +2403,39 @@ export default function AdminPanel({
                   }`}
                 >
                   {/* Category Banner Preview */}
-                  <div className="relative h-28 sm:h-32 bg-slate-100 overflow-hidden">
+                  <div className="relative h-20 sm:h-32 bg-slate-100 overflow-hidden">
                     {cat.image ? (
-                      <img src={sanitizeUrl(cat.image, DEFAULT_IMAGE)} alt={cat.name} className="w-full h-full object-cover pointer-events-none" />
+                      <img src={sanitizeUrl(cat.image, DEFAULT_IMAGE)} alt={cat.name} draggable={false} className="w-full h-full object-cover pointer-events-none" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-400">
                         <Folder className="w-8 h-8 text-brand-300" />
                       </div>
                     )}
-                    <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-lg">
-                      {productCount} منتجات
-                    </span>
-                    <span className="absolute top-2.5 right-2.5 bg-white/90 backdrop-blur-xs text-slate-800 text-[10px] font-black px-2 py-0.5 rounded-lg border border-slate-200 flex items-center gap-1 shadow-xs">
-                      {canReorderCats && <GripVertical className="w-3 h-3 text-[#B45309]" />}
+                    {cat.type === 'banner' ? (
+                      <span
+                        className="absolute top-2.5 left-2.5 backdrop-blur-xs text-[10px] font-black px-2 py-0.5 rounded-lg inline-flex items-center gap-1 shadow-xs"
+                        style={{
+                          backgroundColor: 'var(--hero-badge-bg, var(--admin-accent, #A32E45))',
+                          color: 'var(--hero-badge-text, #FFFFFF)'
+                        }}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>بانر إعلاني</span>
+                      </span>
+                    ) : (
+                      <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-lg">
+                        {productCount} منتجات
+                      </span>
+                    )}
+                    <span
+                      data-cat-drag-handle={canReorderCats ? 'true' : undefined}
+                      style={canReorderCats ? { touchAction: 'none' } : undefined}
+                      title={canReorderCats ? 'اسحب فوراً لإعادة ترتيب القسم' : undefined}
+                      className={`absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-slate-800 text-[10px] font-black px-2.5 py-1 rounded-lg border border-slate-200 flex items-center gap-1 shadow-xs ${
+                        canReorderCats ? 'cursor-grab active:cursor-grabbing hover:border-[#B45309]' : ''
+                      }`}
+                    >
+                      {canReorderCats && <GripVertical className="w-3.5 h-3.5 text-[#B45309]" />}
                       <span>#{catIdx + 1}</span>
                     </span>
                   </div>
@@ -1902,24 +2448,65 @@ export default function AdminPanel({
                         <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">{cat.subtitle}</p>
                       )}
                       <div className="flex items-center gap-2 mt-2">
-                        <span className="text-[10px] font-bold text-[#B45309] bg-amber-50 px-2 py-0.5 rounded-md border border-amber-100">
-                          نص الستوري: {cat.storyName || cat.name}
-                        </span>
+                        {cat.type === 'banner' ? (
+                          <span
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-md border"
+                            style={{
+                              color: 'var(--admin-accent, #B45309)',
+                              backgroundColor: 'color-mix(in srgb, var(--admin-accent, #B45309) 10%, var(--admin-card-bg, #FFFFFF))',
+                              borderColor: 'color-mix(in srgb, var(--admin-accent, #B45309) 25%, var(--admin-border, #E2E8F0))'
+                            }}
+                          >
+                            زر: {cat.buttonText || 'تصفحي جميع المنتجات'}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold text-[#B45309] bg-amber-50 px-2 py-0.5 rounded-md border border-amber-100">
+                            نص الستوري: {cat.storyName || cat.name}
+                          </span>
+                        )}
                       </div>
                     </div>
 
                     {((currentOperatorPerms.canEditCategory || currentOperatorPerms.canManageCategories) || (currentOperatorPerms.canDeleteCategory || currentOperatorPerms.canManageCategories)) && (
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 mt-2">
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 mt-2">
+                        {canReorderCats ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={catIdx === 0}
+                              onClick={() => moveCategoryByStep(cat.id, -1)}
+                              title="تقديم القسم للأمام"
+                              className="p-1.5 rounded-lg border border-slate-200/80 bg-slate-50 hover:bg-amber-50 hover:text-[#B45309] text-slate-600 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={catIdx === visibleCats.length - 1}
+                              onClick={() => moveCategoryByStep(cat.id, 1)}
+                              title="تأخير القسم للخلف"
+                              className="p-1.5 rounded-lg border border-slate-200/80 bg-slate-50 hover:bg-amber-50 hover:text-[#B45309] text-slate-600 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : <div />}
+
+                        <div className="flex items-center gap-2">
                         {(currentOperatorPerms.canEditCategory || currentOperatorPerms.canManageCategories) && (
                           <button
                             type="button"
                             onClick={() => {
                               savedScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
                               setEditingCategory(cat);
+                              setCategoryType(cat.type === 'banner' ? 'banner' : 'category');
                               setCategoryName(cat.name || '');
                               setCategoryStoryName(cat.storyName || cat.name || '');
                               setCategoryImage(cat.image || '');
+                              setCategoryTagline(cat.tagline || SECTION_TAGLINES[cat.id]?.tagline || '');
                               setCategorySubtitle(cat.subtitle || '');
+                              setCategoryButtonText(cat.buttonText || 'تصفحي جميع المنتجات');
+                              setCategoryTargetCategory(cat.targetCategory || 'all');
                               setCategoryFormError('');
                               setIsCategoryModalOpen(true);
                             }}
@@ -1950,6 +2537,7 @@ export default function AdminPanel({
                             <Trash2 className="w-4 h-4" />
                           </button>
                         )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1961,20 +2549,52 @@ export default function AdminPanel({
       )}
 
       {/* ======================================================== */}
-      {/* TAB 3: 🛍️ ORDERS & SALES (الطلبات والمبيعات وتواصل واتساب) */}
+      {/* TAB 3: 🛍️ ORDERS & SALES (الطلبات والمبيعات والأرشفة والتقارير) */}
       {/* ======================================================== */}
       {isAllowedOrders && activeTab === 'orders' && (
         <div className="space-y-5 animate-fadeIn">
-          {/* Header & Filter */}
+          {/* Header, Archive View Switcher, Report Button & Filter */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-lg font-black text-slate-900">سجل الطلبات الواردة والمبيعات</h3>
-                <p className="text-xs text-slate-500">إدارة الطلبات، تحديث حالات الشحن، ومراسلة الزبائن مباشرة عبر واتساب بضغطة زر.</p>
+                <h3 className="text-lg font-black text-slate-900">سجل الطلبات الواردة والأرشيف</h3>
+                <p className="text-xs text-slate-500">
+                  تحفظ جميع الطلبات بشكل دائم ولا تُحذف أبداً — يمكنك تحديث الحالة لحظياً للمستخدم، ترحيل الطلبات المكتملة إلى الأرشيف، أو طباعة تقرير الأصناف الشهري.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsOrdersReportModalOpen(true)}
+                className="flex items-center justify-center gap-2 bg-[#B45309] hover:bg-[#92400E] text-white px-4 py-2.5 rounded-2xl text-xs font-black shadow-sm transition-all cursor-pointer shrink-0 active:scale-95"
+              >
+                <Printer className="w-4 h-4" />
+                <span>تخصيص وطباعة تقارير PDF</span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+            {/* Active / Archived / All Sub-Tabs */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {[
+                { id: 'active', label: `الطلبات النشطة (${activeOrdersCount})` },
+                { id: 'archived', label: `الأرشيف والمنتهية (${archivedOrdersCount})` },
+                { id: 'all', label: `كافة الطلبات (${safeOrders.length})` }
+              ].map((viewOpt) => (
+                <button
+                  key={viewOpt.id}
+                  type="button"
+                  onClick={() => setOrderArchiveView(viewOpt.id)}
+                  className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer ${
+                    orderArchiveView === viewOpt.id
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {viewOpt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
               <div className="relative">
                 <input
                   type="text"
@@ -1993,11 +2613,9 @@ export default function AdminPanel({
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2.5 text-xs font-bold outline-none focus:border-brand-500 text-slate-700"
                 >
                   <option value="all">كافة حالات الطلب ({safeOrders.length})</option>
-                  <option value="قيد التجهيز">قيد التجهيز</option>
-                  <option value="قيد المراجعة">قيد المراجعة</option>
-                  <option value="تم الشحن">تم الشحن</option>
-                  <option value="تم التوصيل">تم التوصيل</option>
-                  <option value="ملغي">ملغي</option>
+                  {ORDER_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -2006,7 +2624,9 @@ export default function AdminPanel({
           {filteredOrders.length === 0 ? (
             <div className="bg-white rounded-3xl p-16 text-center border border-slate-200/80 text-slate-400 text-xs space-y-2">
               <ShoppingBag className="w-12 h-12 mx-auto text-slate-300" />
-              <p className="font-bold text-slate-700 text-base">لا توجد طلبات مطابقة للبحث</p>
+              <p className="font-bold text-slate-700 text-base">
+                {orderArchiveView === 'archived' ? 'لا توجد طلبات مؤرشفة بعد' : 'لا توجد طلبات مطابقة للبحث'}
+              </p>
             </div>
           ) : (
             <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
@@ -2018,86 +2638,119 @@ export default function AdminPanel({
                       <th className="p-4">العميل</th>
                       <th className="p-4">المدينة والعنوان</th>
                       <th className="p-4">المبلغ والدفع</th>
-                      <th className="p-4">الحالة</th>
+                      <th className="p-4">الحالة (متزامنة مع العميل)</th>
+                      <th className="p-4 text-center">ترحيل للأرشيف</th>
                       <th className="p-4 text-center">مراسلة واتساب</th>
                       <th className="p-4 text-center">التفاصيل</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredOrders.map((ord) => (
-                      <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="p-4 font-mono font-bold text-brand-600">
-                          {ord.id}
-                          <span className="block text-[10px] text-slate-400 font-normal">{ord.date}</span>
-                        </td>
-                        <td className="p-4">
-                          <p className="font-bold text-slate-900 text-sm">{ord.customer?.name}</p>
-                          <p className="font-mono text-slate-500 text-[11px]" dir="ltr">{ord.customer?.phone}</p>
-                        </td>
-                        <td className="p-4 text-slate-600 max-w-xs">
-                          <p className="font-bold text-slate-800">{ord.customer?.city}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{ord.customer?.address}</p>
-                        </td>
-                        <td className="p-4">
-                          <span className="font-black text-slate-900 text-sm">{ord.total} ر.ي</span>
-                          <span className="block text-[10px] font-bold text-slate-500">
-                            {getPaymentMethodLabel(ord.customer?.paymentMethod)}
-                            {ord.customer?.paymentReference ? ` (مرجع: ${ord.customer.paymentReference})` : ''}
-                          </span>
-                          {ord.shippingPendingApproval && !ord.shippingApprovedByAdmin ? (
-                            <span className="inline-block mt-1 text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
-                              التوصيل: عند الاستلام
+                    {filteredOrders.map((ord) => {
+                      const statusMeta = getOrderStatusMeta(ord.status);
+                      const archived = isOrderArchived(ord);
+                      return (
+                        <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="p-4 font-mono font-bold text-brand-600">
+                            {ord.id}
+                            <span className="block text-[10px] text-slate-400 font-normal">{ord.date}</span>
+                          </td>
+                          <td className="p-4">
+                            <p className="font-bold text-slate-900 text-sm">{ord.customer?.name}</p>
+                            <p className="font-mono text-slate-500 text-[11px]" dir="ltr">{ord.customer?.phone}</p>
+                          </td>
+                          <td className="p-4 text-slate-600 max-w-xs">
+                            <p className="font-bold text-slate-800">{ord.customer?.city}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{ord.customer?.address}</p>
+                          </td>
+                          <td className="p-4">
+                            <span className="font-black text-slate-900 text-sm">{ord.total} ر.ي</span>
+                            <span className="block text-[10px] font-bold text-slate-500">
+                              {getPaymentMethodLabel(ord.customer?.paymentMethod, settingsForm.paymentMethodsConfig)}
                             </span>
-                          ) : (
-                            <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700">
-                              التوصيل: {ord.shippingCost === 0 ? 'مجاني' : `${ord.shippingCost ?? 0} ر.ي`}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4">
-                          <select
-                            value={ord.status || 'قيد التجهيز'}
-                            onChange={(e) => {
-                              if (typeof onUpdateOrderStatus === 'function') onUpdateOrderStatus(ord.id, e.target.value);
-                              showToast(`تم تحديث حالة الطلب (${ord.id}) إلى "${e.target.value}"`);
-                            }}
-                            className={`rounded-xl p-1.5 text-xs font-bold outline-none border ${
-                              ord.status === 'تم التوصيل' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                              ord.status === 'تم الشحن' ? 'bg-sky-50 text-sky-700 border-sky-200' :
-                              ord.status === 'ملغي' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                              'bg-amber-50 text-amber-800 border-amber-200'
-                            }`}
-                          >
-                            <option value="قيد التجهيز">قيد التجهيز</option>
-                            <option value="قيد المراجعة">قيد المراجعة</option>
-                            <option value="تم الشحن">تم الشحن</option>
-                            <option value="تم التوصيل">تم التوصيل</option>
-                            <option value="ملغي">ملغي</option>
-                          </select>
-                        </td>
-                        <td className="p-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => openOrderWhatsApp(ord)}
-                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 mx-auto transition-all shadow-2xs hover:scale-105 active:scale-95"
-                            title="إرسال رسالة واتساب للعميل"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            <span>واتساب</span>
-                          </button>
-                        </td>
-                        <td className="p-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedOrder(ord)}
-                            className="p-2 text-slate-500 hover:text-brand-600 rounded-xl hover:bg-amber-50 transition-colors"
-                            title="عرض أصناف وتفاصيل الطلب"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                            {ord.customer?.paymentReference && (
+                              <span className="block text-[10px] font-mono font-bold text-brand-600 truncate max-w-[140px]" title={ord.customer.paymentReference}>
+                                مرجع: {ord.customer.paymentReference}
+                              </span>
+                            )}
+                            {ord.customer?.paymentReceiptImage && (
+                              <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                <ImageIcon className="w-2.5 h-2.5" />
+                                <span>مرفق إشعار</span>
+                              </span>
+                            )}
+                            {ord.shippingPendingApproval && !ord.shippingApprovedByAdmin ? (
+                              <span className="inline-block mt-1 text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
+                                بانتظار تحديد التوصيل
+                              </span>
+                            ) : (
+                              <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700">
+                                التوصيل: {ord.shippingCost === 0 ? 'مجاني' : `${ord.shippingCost ?? 0} ر.ي`}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4">
+                            <select
+                              value={statusMeta.value}
+                              onChange={(e) => {
+                                if (typeof onUpdateOrderStatus === 'function') {
+                                  onUpdateOrderStatus(ord.id, e.target.value);
+                                }
+                              }}
+                              className={`rounded-xl p-1.5 text-xs font-bold outline-none border cursor-pointer ${statusMeta.selectClass}`}
+                            >
+                              {ORDER_STATUS_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="p-4 text-center">
+                            {archived ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>مؤرشف • منتهي</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (typeof onArchiveOrder === 'function') {
+                                    onArchiveOrder(ord.id);
+                                  } else if (typeof onUpdateOrderStatus === 'function') {
+                                    onUpdateOrderStatus(ord.id, 'منتهية', { archive: true });
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bold transition-all cursor-pointer active:scale-95"
+                                title="إنهاء الطلب وترحيله إلى الأرشيف بدون حذف"
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                                <span>إنهاء وأرشفة</span>
+                              </button>
+                            )}
+                          </td>
+                          <td className="p-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => openOrderWhatsApp(ord)}
+                              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 mx-auto transition-all shadow-2xs hover:scale-105 active:scale-95"
+                              title="إرسال رسالة واتساب للعميل"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>واتساب</span>
+                            </button>
+                          </td>
+                          <td className="p-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrder(ord)}
+                              className="p-2 text-slate-500 hover:text-brand-600 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
+                              title="عرض أصناف وتطريزات الطلب"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -2178,20 +2831,16 @@ export default function AdminPanel({
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files[0];
-                          if (file) {
-                            if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-                              showToast('حجم الشعار كبير! يرجى اختيار ملف أقل من 5 ميجابايت.');
-                              return;
-                            }
-                            const reader = new FileReader();
-                            reader.onloadend = () => {
-                              if (typeof reader.result === 'string') {
-                                setSettingsForm(prev => ({ ...prev, logoUrl: reader.result }));
-                              }
-                            };
-                            reader.readAsDataURL(file);
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            const res = await compressImageFile(file, 'logo');
+                            setSettingsForm(prev => ({ ...prev, logoUrl: res.dataUrl }));
+                            showToast(`تم ضغط الشعار تلقائياً: ${formatBytes(res.originalSize)} ← ${formatBytes(res.compressedSize)} (-${res.savingsPercent}%)`);
+                          } catch (err) {
+                            showToast(err?.message || 'تعذر ضغط صورة الشعار.');
                           }
                         }}
                       />
@@ -2513,10 +3162,10 @@ export default function AdminPanel({
                       {activeColorSection === 'hero_categories' && (
                         <div className="rounded-2xl p-3 space-y-3 border" style={{ backgroundColor: settingsForm.heroSectionBgColor, borderColor: settingsForm.categoryCardBorderColor }}>
                           <div className="rounded-2xl p-3.5 bg-slate-900 text-white space-y-2">
-                            <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.heroBadgeBgColor, color: settingsForm.heroBadgeTextColor }}>تشكيلة الأحذية الفاخرة</span>
-                            <div className="text-xs font-black text-white">أرقى جزمات وبواتي الجلد الطبيعي</div>
+                            <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.heroBadgeBgColor, color: settingsForm.heroBadgeTextColor }}>تشكيلة المواليد</span>
+                            <div className="text-xs font-black text-white">أرقى أطقم الاستقبال الملكية</div>
                             <div className="flex items-center justify-between pt-1">
-                              <span className="text-[10px] font-bold px-3 py-1 rounded-xl" style={{ backgroundColor: settingsForm.heroBtnBgColor, color: settingsForm.heroBtnTextColor }}>تسوق الآن ←</span>
+                              <span className="text-[10px] font-bold px-3 py-1 rounded-xl" style={{ backgroundColor: settingsForm.heroBtnBgColor, color: settingsForm.heroBtnTextColor }}>تسوقي الآن ←</span>
                               <div className="flex gap-1">
                                 <span className="w-5 h-1.5 rounded-full" style={{ backgroundColor: settingsForm.heroDotActiveColor }} />
                                 <span className="w-1.5 h-1.5 rounded-full bg-white/60" />
@@ -2528,7 +3177,7 @@ export default function AdminPanel({
                             <div className="w-10 h-1 mx-auto rounded-full" style={{ backgroundColor: settingsForm.categoryUnderlineColor }} />
                           </div>
                           <div className="grid grid-cols-2 gap-2">
-                            {['أحذية رجالية', 'كعب نسائي'].map((cat) => (
+                            {['أطقم استقبال', 'مهادات'].map((cat) => (
                               <div key={cat} className="rounded-xl p-2 bg-white border-2 text-center space-y-1" style={{ borderColor: settingsForm.categoryCardBorderColor }}>
                                 <div className="h-8 rounded-lg bg-slate-100" />
                                 <span className="text-[10px] font-bold block" style={{ color: settingsForm.categoryTitleColor }}>{cat}</span>
@@ -2541,7 +3190,7 @@ export default function AdminPanel({
                       {activeColorSection === 'stories' && (
                         <div className="space-y-3">
                           <div className="flex items-center justify-center gap-4 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                            {['أوكسفورد', 'كوتشات'].map((lbl) => (
+                            {['أطقم ملكية', 'مهادات'].map((lbl) => (
                               <div key={lbl} className="flex flex-col items-center gap-1">
                                 <div className="w-12 h-12 rounded-full p-0.5" style={{ background: `linear-gradient(135deg, ${settingsForm.storyRingColor}, ${settingsForm.storyRingSecondaryColor})` }}>
                                   <div className="w-full h-full rounded-full bg-slate-200 border-2 border-white" />
@@ -2556,12 +3205,12 @@ export default function AdminPanel({
                               <span className="text-[9px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.storyBadgeBgColor, color: settingsForm.storyBadgeTextColor }}>Story</span>
                             </div>
                             <div className="text-center space-y-1 py-2">
-                              <div className="text-xs font-black text-white">كعب ستيليتو ذهبي فاخر</div>
-                              <div className="text-xs font-black" style={{ color: settingsForm.storyPriceTextColor }}>14500 ر.ي</div>
+                              <div className="text-xs font-black text-white">بكج روز بيبي الفاخر</div>
+                              <div className="text-xs font-black" style={{ color: settingsForm.storyPriceTextColor }}>249 ر.ي</div>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
-                              <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.storyCartBtnBgColor, color: settingsForm.storyCartBtnTextColor }}>أضف للسلة</span>
-                              <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.storyShopBtnBgColor, color: settingsForm.storyShopBtnTextColor }}>تسوق القسم</span>
+                              <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.storyCartBtnBgColor, color: settingsForm.storyCartBtnTextColor }}>أضيفي للسلة</span>
+                              <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.storyShopBtnBgColor, color: settingsForm.storyShopBtnTextColor }}>تسوقي القسم</span>
                             </div>
                           </div>
                         </div>
@@ -2570,18 +3219,18 @@ export default function AdminPanel({
                       {activeColorSection === 'product_cards' && (
                         <div className="rounded-2xl p-3 border space-y-2.5 max-w-[230px] mx-auto" style={{ backgroundColor: settingsForm.productCardBgColor, borderColor: settingsForm.productCardBorderColor }}>
                           <div className="h-20 rounded-xl bg-slate-100 relative flex items-center justify-center">
-                            <span className="text-[10px] text-slate-500 font-bold">صورة الحذاء</span>
+                            <span className="text-[10px] text-slate-500 font-bold">صورة المنتج</span>
                             <span className="absolute top-2 right-2 text-xs font-black" style={{ color: settingsForm.productCardFavColor }}>♥</span>
                           </div>
-                          <div className="text-xs font-black text-center truncate" style={{ color: settingsForm.productCardTitleColor }}>جزمة أوكسفورد جلد إيطالي</div>
+                          <div className="text-xs font-black text-center truncate" style={{ color: settingsForm.productCardTitleColor }}>طقم استقبال ملكي 7 قطع</div>
                           <div className="flex items-center justify-center gap-0.5 text-xs">
                             <span style={{ color: settingsForm.productCardStarColor }}>★★★★</span>
                             <span style={{ color: settingsForm.productCardStarEmptyColor }}>★</span>
                           </div>
                           <div className="text-center">
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.productCardTagBgColor, color: settingsForm.productCardTagTextColor }}>تغليف فاخر مجاناً</span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.productCardTagBgColor, color: settingsForm.productCardTagTextColor }}>تطريز الاسم مجاناً</span>
                           </div>
-                          <div className="text-center text-sm font-black" style={{ color: settingsForm.productCardPriceColor }}>18500 ر.ي</div>
+                          <div className="text-center text-sm font-black" style={{ color: settingsForm.productCardPriceColor }}>249 ر.ي</div>
                           <div className="grid grid-cols-2 gap-1.5">
                             <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.productCardBtnBgColor, color: settingsForm.productCardBtnTextColor }}>أضف للسلة</span>
                             <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.productCardAddedBgColor, color: settingsForm.productCardBtnTextColor }}>تمت الإضافة</span>
@@ -2591,15 +3240,15 @@ export default function AdminPanel({
 
                       {activeColorSection === 'product_inner' && (
                         <div className="rounded-2xl p-3 border space-y-2.5" style={{ backgroundColor: settingsForm.productInnerBgColor, borderColor: settingsForm.productInnerBorderColor }}>
-                          <div className="text-xs font-black" style={{ color: settingsForm.productInnerTitleColor }}>جزمة أوكسفورد إيطالية (من الداخل)</div>
-                          <div className="text-[10px]" style={{ color: settingsForm.productInnerDescColor }}>وصف الحذاء ومواصفات الجلد الطبيعي 100%</div>
+                          <div className="text-xs font-black" style={{ color: settingsForm.productInnerTitleColor }}>طقم استقبال روز بيبي (من الداخل)</div>
+                          <div className="text-[10px]" style={{ color: settingsForm.productInnerDescColor }}>وصف المنتج ومواصفات القطن 100%</div>
                           <div className="flex items-center gap-1 text-xs" style={{ color: settingsForm.productInnerStarColor }}>★★★★★</div>
                           <div className="p-2 rounded-xl border flex items-center justify-between" style={{ backgroundColor: settingsForm.productInnerPriceBoxBgColor, borderColor: settingsForm.productInnerBorderColor }}>
-                            <span className="text-sm font-black" style={{ color: settingsForm.productInnerPriceColor }}>18500 ر.ي</span>
+                            <span className="text-sm font-black" style={{ color: settingsForm.productInnerPriceColor }}>249 ر.ي</span>
                             <span className="text-[9px] font-bold px-2 py-0.5 rounded-lg border" style={{ backgroundColor: settingsForm.productInnerTaxBgColor, color: settingsForm.productInnerTaxTextColor }}>شامل الضريبة</span>
                           </div>
                           <div className="p-2 rounded-xl border flex items-center justify-between" style={{ backgroundColor: settingsForm.embroideryBoxBgColor, borderColor: settingsForm.embroideryBoxBorderColor }}>
-                            <span className="text-[10px] font-bold" style={{ color: settingsForm.embroideryAccentColor }}>تغليف وإهداء ونقش مجاناً</span>
+                            <span className="text-[10px] font-bold" style={{ color: settingsForm.embroideryAccentColor }}>تطريز اسم المولود مجاناً</span>
                             <span className="px-2 py-0.5 rounded-md text-[9px] font-bold text-white" style={{ backgroundColor: settingsForm.embroideryAccentColor }}>عربي</span>
                           </div>
                           <div className="flex gap-1.5">
@@ -2611,7 +3260,7 @@ export default function AdminPanel({
                             <span className="py-1.5 rounded-xl text-[10px] font-bold text-center border" style={{ backgroundColor: settingsForm.whatsappBtnBgColor, color: settingsForm.whatsappBtnTextColor, borderColor: settingsForm.whatsappBtnBorderColor }}>واتساب سريع</span>
                           </div>
                           <div className="p-2 rounded-xl text-center text-[10px] font-bold" style={{ backgroundColor: settingsForm.productInnerTrustBgColor, color: settingsForm.productInnerTrustTextColor }}>
-                            شحن سريع • جلد طبيعي 100% • استبدال ميسر
+                            شحن سريع • قطن أصلي 100% • استرجاع ميسر
                           </div>
                         </div>
                       )}
@@ -2619,8 +3268,8 @@ export default function AdminPanel({
                       {activeColorSection === 'discounts_coupons' && (
                         <div className="space-y-2.5 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
                           <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200">
-                            <span className="text-xs font-bold line-through" style={{ color: settingsForm.oldPriceTextColor }}>23500 ر.ي</span>
-                            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.discountBadgeBgColor, color: settingsForm.discountBadgeTextColor }}>وفر 20%</span>
+                            <span className="text-xs font-bold line-through" style={{ color: settingsForm.oldPriceTextColor }}>320 ر.ي</span>
+                            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.discountBadgeBgColor, color: settingsForm.discountBadgeTextColor }}>وفر 22%</span>
                           </div>
                           <div className="p-2.5 rounded-xl space-y-1.5" style={{ backgroundColor: settingsForm.freeShippingBoxBgColor }}>
                             <div className="text-[10px] font-bold" style={{ color: settingsForm.freeShippingBarFillColor }}>التقدم نحو الشحن المجاني (75%)</div>
@@ -2629,11 +3278,11 @@ export default function AdminPanel({
                             </div>
                           </div>
                           <div className="flex gap-1.5">
-                            <div className="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-[10px] font-mono font-bold text-slate-600">GOLD20</div>
+                            <div className="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-[10px] font-mono font-bold text-slate-600">FIRST10</div>
                             <span className="px-3 py-1.5 rounded-xl text-[10px] font-black" style={{ backgroundColor: settingsForm.couponBtnBgColor, color: settingsForm.couponBtnTextColor }}>تطبيق</span>
                           </div>
                           <div className="p-2 rounded-xl text-[10px] font-bold text-center" style={{ backgroundColor: settingsForm.couponAppliedBgColor, color: settingsForm.couponAppliedTextColor }}>
-                            ✓ تم تفعيل الكوبون خصم 20%
+                            ✓ تم تفعيل الكوبون خصم 10%
                           </div>
                         </div>
                       )}
@@ -2646,15 +3295,15 @@ export default function AdminPanel({
                           <div className="rounded-2xl p-3 border space-y-2" style={{ backgroundColor: settingsForm.reviewCardBgColor, borderColor: settingsForm.reviewCardBorderColor }}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
-                                <span className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black" style={{ backgroundColor: settingsForm.reviewAvatarBgColor, color: settingsForm.reviewAvatarTextColor }}>م</span>
+                                <span className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black" style={{ backgroundColor: settingsForm.reviewAvatarBgColor, color: settingsForm.reviewAvatarTextColor }}>ن</span>
                                 <div>
-                                  <div className="text-xs font-black" style={{ color: settingsForm.reviewAuthorColor }}>معاذ الحميري</div>
-                                  <div className="text-[9px]" style={{ color: settingsForm.reviewDateColor }}>صنعاء • منذ يومين</div>
+                                  <div className="text-xs font-black" style={{ color: settingsForm.reviewAuthorColor }}>نورة الشمري</div>
+                                  <div className="text-[9px]" style={{ color: settingsForm.reviewDateColor }}>الرياض • منذ يومين</div>
                                 </div>
                               </div>
                               <span className="text-xs" style={{ color: settingsForm.reviewStarColor }}>★★★★★</span>
                             </div>
-                            <p className="text-[10px] leading-relaxed" style={{ color: settingsForm.reviewTextColor }}>"الجلد جداً مريح والفخامة عالية والتغليف أنيق والتوصيل سريع جداً."</p>
+                            <p className="text-[10px] leading-relaxed" style={{ color: settingsForm.reviewTextColor }}>"الخامة جداً ناعمة والتطريز بالاسم فخم والتوصيل سريع جداً."</p>
                             <div className="pt-1.5 border-t flex justify-between text-[10px] font-bold" style={{ borderColor: settingsForm.reviewCardBorderColor }}>
                               <span style={{ color: settingsForm.reviewProductLinkColor }}>عرض المنتج المرتبط ←</span>
                               <span style={{ color: settingsForm.reviewProductLinkColor }}>قراءة المزيد...</span>
@@ -2672,7 +3321,7 @@ export default function AdminPanel({
                             <div className="p-2 text-[10px] font-bold space-y-1">
                               <div className="opacity-60 text-[9px]">القائمة الجانبية</div>
                               <div>• الرئيسية</div>
-                              <div>• أحذية رجالية</div>
+                              <div>• أطقم المواليد</div>
                             </div>
                             <div className="p-2 text-[9px] font-bold border-t border-slate-200" style={{ backgroundColor: settingsForm.sidebarFooterBgColor }}>تذييل الجانبية</div>
                           </div>
@@ -2680,7 +3329,7 @@ export default function AdminPanel({
                             <div className="text-xs font-black">ملخص السلة والدفع</div>
                             <div className="flex justify-between text-[11px] font-black">
                               <span>الإجمالي:</span>
-                              <span style={{ color: settingsForm.cartAccentColor }}>18500 ر.ي</span>
+                              <span style={{ color: settingsForm.cartAccentColor }}>249 ر.ي</span>
                             </div>
                             <div className="py-1.5 rounded-lg text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.checkoutBtnBgColor, color: settingsForm.checkoutBtnTextColor }}>تأكيد الطلب والدفع</div>
                             <div className="py-1.5 rounded-lg text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.checkoutWhatsappBgColor, color: settingsForm.checkoutWhatsappTextColor }}>إرسال الفاتورة واتساب</div>
@@ -2789,7 +3438,7 @@ export default function AdminPanel({
                   <input
                     type="text"
                     maxLength={120}
-                    placeholder="مثال: صنعاء - الجمهورية اليمنية"
+                    placeholder="مثال: الرياض - المملكة العربية السعودية"
                     value={settingsForm.storeLocation || ''}
                     onChange={(e) => setSettingsForm({ ...settingsForm, storeLocation: e.target.value })}
                     className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
@@ -2850,38 +3499,14 @@ export default function AdminPanel({
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط فيسبوك (الرجالي)</label>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط فيسبوك (Facebook)</label>
                     <input
                       type="url"
                       maxLength={200}
                       dir="ltr"
-                      placeholder="https://www.facebook.com/hobishishoes/"
+                      placeholder="https://facebook.com/..."
                       value={settingsForm.facebookUrl || ''}
                       onChange={(e) => setSettingsForm({ ...settingsForm, facebookUrl: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط فيسبوك (النسائي)</label>
-                    <input
-                      type="url"
-                      maxLength={200}
-                      dir="ltr"
-                      placeholder="https://www.facebook.com/..."
-                      value={settingsForm.facebookWomensUrl || ''}
-                      onChange={(e) => setSettingsForm({ ...settingsForm, facebookWomensUrl: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط تيليجرام (Telegram)</label>
-                    <input
-                      type="url"
-                      maxLength={200}
-                      dir="ltr"
-                      placeholder="https://t.me/..."
-                      value={settingsForm.telegramUrl || ''}
-                      onChange={(e) => setSettingsForm({ ...settingsForm, telegramUrl: e.target.value })}
                       className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
                     />
                   </div>
@@ -2975,7 +3600,7 @@ export default function AdminPanel({
             <div className="pt-4 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
-                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95"
+                className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95"
               >
                 <Check className="w-4 h-4" />
                 <span>حفظ تعديلات الهوية والألوان</span>
@@ -3217,7 +3842,7 @@ export default function AdminPanel({
                 <button
                   type="button"
                   onClick={handleSaveCoupon}
-                  className="bg-[#B45309] hover:bg-[#92400E] text-white font-black px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95"
+                  className="bg-[#B45309] hover:bg-[#D46B82] text-white font-black px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95"
                 >
                   {editingCouponCode ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                   <span>{editingCouponCode ? 'حفظ تعديلات الكوبون' : 'إضافة الكوبون للمتجر'}</span>
@@ -3347,7 +3972,7 @@ export default function AdminPanel({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-black text-slate-900">إعدادات الشحن العام للمتجر</h3>
-                <p className="text-xs text-slate-500">تفعيل أو إطفاء الشحن الافتراضي المسبق (1000 ر.ي)، أو إخفاؤه حتى موافقة الأدمن وتحديده بعد الطلب.</p>
+                <p className="text-xs text-slate-500">تفعيل أو إطفاء الشحن الافتراضي المسبق (25 ر.ي)، أو إخفاؤه حتى موافقة الأدمن وتحديده بعد الطلب.</p>
               </div>
 
               <button
@@ -3382,7 +4007,7 @@ export default function AdminPanel({
 
             {!settingsForm.autoShippingEnabled && (
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs font-bold text-amber-900">
-                الوضع النشط حالياً: <strong>إخفاء مبلغ التوصيل المسبق</strong>. لن يرى العميل رسوم التوصيل (1000 ر.ي) في السلة أو الفاتورة المبدئية، وعند وصول الطلب يمكنك الموافقة عليه وإدخال مبلغ التوصيل الفعلي ليصل للعميل فوراً.
+                الوضع النشط حالياً: <strong>إخفاء مبلغ التوصيل المسبق</strong>. لن يرى العميل رسوم التوصيل (25 ر.ي) في السلة أو الفاتورة المبدئية، وعند وصول الطلب يمكنك الموافقة عليه وإدخال مبلغ التوصيل الفعلي ليصل للعميل فوراً.
               </div>
             )}
 
@@ -3427,13 +4052,349 @@ export default function AdminPanel({
             <div className="pt-3 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
-                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95"
+                className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95"
               >
                 <Check className="w-4 h-4" />
                 <span>حفظ إعدادات الشحن</span>
               </button>
             </div>
           </form>
+
+          {/* Payment Methods & Custom Fields Configuration */}
+          {(() => {
+            const paymentCfgMap = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+            const allMethodsList = getAllPaymentMethods(paymentCfgMap);
+            const selectedMethodMeta = allMethodsList.find((m) => m.id === activePaymentConfigMethod) || allMethodsList[0];
+            const selectedMethodCfg = paymentCfgMap[selectedMethodMeta.id] || { enabled: true, fields: [] };
+            const methodFields = Array.isArray(selectedMethodCfg.fields) ? selectedMethodCfg.fields : [];
+
+            return (
+              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                      <CreditCard className="w-5 h-5 text-[#B45309]" />
+                      <span>إعدادات وسائل الدفع السعودية والمخصصة</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">
+                      فعّل أي وسيلة دفع في المملكة أو أضف وسيلة دفع جديدة بالكامل، وحدّد حتى {MAX_PAYMENT_FIELDS} حقلاً لكل وسيلة (للقراءة فقط، للكتابة، أو لإرفاق صورة).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSavePaymentMethodsConfig}
+                    className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-6 py-2.5 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>حفظ إعدادات الدفع</span>
+                  </button>
+                </div>
+
+                {/* Add Any New Custom Payment Method Bar */}
+                <div className="bg-amber-50/50 border border-amber-200/70 rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={newPaymentMethodName}
+                    onChange={(e) => setNewPaymentMethodName(e.target.value)}
+                    placeholder="أضف وسيلة دفع جديدة (مثال: مصرف الراجحي، البنك الأهلي، PayPal...)"
+                    className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-brand-500"
+                  />
+                  <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0">
+                    <Upload className="w-3.5 h-3.5 text-[#B45309]" />
+                    <span>{newPaymentMethodLogo ? 'تم اختيار الشعار ✓' : 'شعار (اختياري)'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        try {
+                          const res = await compressImageFile(file, 'paymentLogo');
+                          setNewPaymentMethodLogo(res.dataUrl);
+                          if (res.savingsPercent > 0) {
+                            showToast(`تم ضغط شعار الدفع: ${formatBytes(res.originalSize)} ← ${formatBytes(res.compressedSize)}`);
+                          }
+                        } catch (err) {
+                          showToast(err?.message || 'تعذر ضغط الشعار.');
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddCustomPaymentMethod}
+                    className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة وسيلة دفع</span>
+                  </button>
+                </div>
+
+                {/* Payment Method Selector Pills with Official SVG Logos */}
+                <div className="flex flex-wrap gap-2">
+                  {allMethodsList.map((m) => {
+                    const isActive = selectedMethodMeta.id === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setActivePaymentConfigMethod(m.id)}
+                        className={`px-3 py-2 rounded-2xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-amber-50 text-slate-900 border-[#B45309] ring-2 ring-amber-200/70 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        } ${m.enabled === false ? 'opacity-65' : ''}`}
+                      >
+                        <PaymentMethodLogo methodId={m.id} logoUrl={m.logoUrl} size="sm" />
+                        <span>{m.label}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-black bg-slate-100 text-slate-600">
+                          {m.fields?.length || 0}
+                        </span>
+                        {m.enabled === false && (
+                          <span className="text-[9px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full">موقفة</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Payment Method Editor */}
+                <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                    <div className="flex items-center gap-2.5">
+                      <PaymentMethodLogo methodId={selectedMethodMeta.id} logoUrl={selectedMethodMeta.logoUrl} />
+                      <div>
+                        <h4 className="text-sm font-black text-slate-900">تخصيص وسيلة: {selectedMethodMeta.label}</h4>
+                        <p className="text-[11px] text-slate-500">
+                          عدد الحقول المضافة: <strong className="text-slate-800">{methodFields.length}</strong> / {MAX_PAYMENT_FIELDS}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-[11px] font-bold flex items-center gap-1.5">
+                        <Upload className="w-3.5 h-3.5 text-[#B45309]" />
+                        <span>تغيير الشعار</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            try {
+                              const res = await compressImageFile(file, 'paymentLogo');
+                              updatePaymentMethodEntry(selectedMethodMeta.id, { logoUrl: res.dataUrl });
+                              if (res.savingsPercent > 0) {
+                                showToast(`تم ضغط شعار الدفع: ${formatBytes(res.originalSize)} ← ${formatBytes(res.compressedSize)}`);
+                              }
+                            } catch (err) {
+                              showToast(err?.message || 'تعذر ضغط الشعار.');
+                            }
+                          }}
+                        />
+                      </label>
+                      {selectedMethodCfg.logoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => updatePaymentMethodEntry(selectedMethodMeta.id, { logoUrl: '' })}
+                          className="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-600 hover:text-rose-600 cursor-pointer"
+                        >
+                          الشعار الافتراضي
+                        </button>
+                      )}
+                      <label className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedMethodCfg.enabled !== false}
+                          onChange={(e) => updatePaymentMethodEntry(selectedMethodMeta.id, { enabled: e.target.checked })}
+                          className="accent-[#B45309] w-4 h-4"
+                        />
+                        <span className="text-xs font-bold text-slate-800">
+                          {selectedMethodCfg.enabled !== false ? 'مفعّلة للعملاء' : 'موقفة حالياً'}
+                        </span>
+                      </label>
+                      {selectedMethodMeta.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustomPaymentMethod(selectedMethodMeta.id)}
+                          className="p-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          title="حذف هذه الوسيلة المخصصة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Quick Add Field Buttons */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={methodFields.length >= MAX_PAYMENT_FIELDS}
+                      onClick={() => handleAddPaymentField(selectedMethodMeta.id, 'readonly')}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      <span>+ حقل للقراءة فقط (رقم حساب)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={methodFields.length >= MAX_PAYMENT_FIELDS}
+                      onClick={() => handleAddPaymentField(selectedMethodMeta.id, 'text')}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-[#B45309] text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ حقل كتابة (الرقم المرجعي)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={methodFields.length >= MAX_PAYMENT_FIELDS}
+                      onClick={() => handleAddPaymentField(selectedMethodMeta.id, 'image')}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>+ حقل صورة (إشعار التحويل)</span>
+                    </button>
+                  </div>
+
+                  {/* Fields List */}
+                  {methodFields.length === 0 ? (
+                    <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs text-slate-500 font-bold">
+                      لا توجد حقول إضافية لهذه الوسيلة حالياً — عند اختيارها لن تظهر أي خانات إضافية أسفلها.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {methodFields.map((field, fIdx) => (
+                        <div key={field.id} className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-2xs">
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                            <span className="text-[11px] font-black text-slate-700">
+                              الخانة #{fIdx + 1}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={fIdx === 0}
+                                onClick={() => handleMovePaymentField(selectedMethodMeta.id, fIdx, -1)}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 cursor-pointer"
+                                title="تحريك للأعلى"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={fIdx === methodFields.length - 1}
+                                onClick={() => handleMovePaymentField(selectedMethodMeta.id, fIdx, 1)}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 cursor-pointer"
+                                title="تحريك للأسفل"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePaymentField(selectedMethodMeta.id, fIdx)}
+                                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                title="حذف الخانة"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <label className="block font-bold text-slate-700 mb-1">عنوان الخانة</label>
+                              <input
+                                type="text"
+                                maxLength={120}
+                                value={field.label || ''}
+                                onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { label: e.target.value })}
+                                placeholder="مثال: رقم الحساب / الرقم المرجعي / صورة الإشعار"
+                                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block font-bold text-slate-700 mb-1">نوع الخانة</label>
+                              <select
+                                value={field.type || 'text'}
+                                onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { type: e.target.value })}
+                                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
+                              >
+                                {PAYMENT_FIELD_TYPES.map((t) => (
+                                  <option key={t.value} value={t.value}>{t.label}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {field.type === 'readonly' && (
+                              <div className="sm:col-span-2">
+                                <label className="block font-bold text-slate-700 mb-1">
+                                  القيمة الثابتة المعروضة للعميل (للقراءة فقط — لا يستطيع العميل تعديلها)
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={300}
+                                  value={field.value || ''}
+                                  onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { value: e.target.value })}
+                                  placeholder="مثال: SA00 0000 0000 0000 0000 0000 — مصرف الراجحي"
+                                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-mono font-bold outline-none focus:border-brand-500"
+                                />
+                              </div>
+                            )}
+
+                            {field.type === 'text' && (
+                              <>
+                                <div>
+                                  <label className="block font-bold text-slate-700 mb-1">النص التوضيحي داخل الخانة</label>
+                                  <input
+                                    type="text"
+                                    maxLength={140}
+                                    value={field.placeholder || ''}
+                                    onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { placeholder: e.target.value })}
+                                    placeholder="مثال: أدخل الرقم المرجعي بعد التحويل..."
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs outline-none focus:border-brand-500"
+                                  />
+                                </div>
+                                <div className="flex items-end">
+                                  <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 w-full cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(field.required)}
+                                      onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { required: e.target.checked })}
+                                      className="accent-[#B45309] w-4 h-4"
+                                    />
+                                    <span className="text-xs font-bold text-slate-700">حقل إلزامي قبل تأكيد الطلب</span>
+                                  </label>
+                                </div>
+                              </>
+                            )}
+
+                            {field.type === 'image' && (
+                              <div className="sm:col-span-2">
+                                <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer w-fit">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(field.required)}
+                                    onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { required: e.target.checked })}
+                                    className="accent-[#B45309] w-4 h-4"
+                                  />
+                                  <span className="text-xs font-bold text-slate-700">إرفاق الصورة إلزامي قبل تأكيد الطلب</span>
+                                </label>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -3458,13 +4419,13 @@ export default function AdminPanel({
                   type="text"
                   required
                   maxLength={20}
-                  placeholder="مثال: 967777711082"
+                  placeholder="مثال: 967775302137"
                   value={settingsForm.whatsappNumber}
                   onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value.replace(/[^0-9]/g, '') })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-mono font-bold outline-none focus:border-brand-500 focus:bg-white text-left"
                   dir="ltr"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">يُكتب بصيغة دولية بدون أصفار أو رمز + (مثال: 967777711082 أو 966500000000)</p>
+                <p className="text-[10px] text-slate-400 mt-1">يُكتب بصيغة دولية بدون أصفار أو رمز + (مثال: 967775302137 أو 966500000000)</p>
               </div>
 
               <div>
@@ -3525,7 +4486,7 @@ export default function AdminPanel({
             <div className="pt-4 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
-                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95"
+                className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95"
               >
                 <Check className="w-4 h-4" />
                 <span>حفظ بيانات التواصل</span>
@@ -3720,7 +4681,7 @@ export default function AdminPanel({
               <button
                 type="submit"
                 disabled={authSaving}
-                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all active:scale-95 disabled:opacity-50"
+                className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all active:scale-95 disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
                 <span>{authSaving ? 'جاري الحفظ...' : 'حفظ وتفعيل التحقق'}</span>
@@ -3746,7 +4707,7 @@ export default function AdminPanel({
                 إدارة المستخدمين وفريق العمل والصلاحيات الدقيقة
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                يمكنك هنا رؤية جميع المستخدمين المسجلين، منح صلاحيات الأقسام، التحكم في حذف وإضافة وتعديل المنتجات، تعديل الأسعار، توفر المخزون، وخيارات التغليف والنقش.
+                يمكنك هنا رؤية جميع المستخدمين المسجلين، منح صلاحيات الأقسام، التحكم في حذف وإضافة وتعديل المنتجات، تعديل الأسعار، توفر المخزون، وتطريز اسم المولود.
               </p>
             </div>
 
@@ -3756,7 +4717,7 @@ export default function AdminPanel({
                 setEditingUserForEdit(null);
                 setIsUserEditModalOpen(true);
               }}
-              className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-5 py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95 shrink-0"
+              className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-5 py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200/50 transition-all hover:scale-105 active:scale-95 shrink-0"
             >
               <UserPlus className="w-4 h-4" />
               <span>إضافة مستخدم / موظف جديد</span>
@@ -3909,7 +4870,7 @@ export default function AdminPanel({
                             )}
                             <span className="flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-slate-400" />
-                              <span>{user?.city ? String(user.city) : 'صنعاء'}</span>
+                              <span>{user?.city ? String(user.city) : 'الرياض'}</span>
                             </span>
                             {user.createdAt && (
                               <span className="text-[11px] text-slate-400">
@@ -3928,7 +4889,7 @@ export default function AdminPanel({
                             setSelectedUserForPermissions(user);
                             setIsPermissionsModalOpen(true);
                           }}
-                          className="flex items-center gap-1.5 bg-[#B45309] hover:bg-[#92400E] text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs active:scale-95"
+                          className="flex items-center gap-1.5 bg-[#B45309] hover:bg-[#d46b82] text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs active:scale-95"
                           title="تعديل وتعيين الصلاحيات الدقيقة"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
@@ -4054,7 +5015,7 @@ export default function AdminPanel({
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
                             : 'bg-slate-100 text-slate-400 border-slate-200 line-through opacity-60'
                         }`}>
-                          <Sparkles className="w-2.5 h-2.5" /> تغليف وإهداء ونقش مخصص
+                          <Sparkles className="w-2.5 h-2.5" /> تطريز وتعديل اسم المولود
                         </span>
 
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border flex items-center gap-1 ${
@@ -4417,44 +5378,40 @@ export default function AdminPanel({
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 1: ADD / EDIT PRODUCT MODAL */}
+      {/* PAGE 1: ADD / EDIT PRODUCT FULL VIEW */}
       {/* ======================================================== */}
-      {isProductModalOpen && (
+      {isProductModalOpen && createPortal(
         <div 
           ref={productModalContainerRef}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6"
+          className="fixed inset-0 z-[9990] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-3xl min-h-screen sm:min-h-0 sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-6 my-0 sm:my-3 transition-all">
-            
-            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm pb-4 pt-1 border-b border-slate-100 flex justify-between items-center">
-              <div className="flex items-center gap-3">
+          {/* Full-Page Sticky Header */}
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={handleCloseProductModal}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
                   title="العودة"
                 >
                   <ArrowRight className="w-4 h-4" />
                   <span>رجوع</span>
                 </button>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
                     {editingProduct ? `تعديل المنتج: ${editingProduct.name}` : 'صفحة إضافة منتج جديد'}
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">أدخل تفاصيل المنتج وارفع عدة صور وحدد الخصائص والخيارات.</p>
+                  <p className="text-[11px] text-slate-400 truncate">أدخل تفاصيل المنتج وارفع عدة صور وحدد الخصائص والخيارات.</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleCloseProductModal}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-6">
 
             {productFormError && (
               <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold">
@@ -4471,7 +5428,7 @@ export default function AdminPanel({
                   required
                   maxLength={120}
                   disabled={!canEditBasicInfo}
-                  placeholder="مثال: جزمة أوكسفورد كلاسيكية جلد إيطالي"
+                  placeholder="مثال: طقم بيجاما مواليد قطن عضوي ناعم"
                   value={productForm.name}
                   onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
                   className={`w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 focus:bg-white text-xs font-bold ${
@@ -4498,7 +5455,7 @@ export default function AdminPanel({
                     ))}
                 </select>
                 {currentOperatorPerms.categoriesMode === 'custom' && (
-                  <p className="text-[10px] text-amber-700 font-bold mt-1">
+                  <p className="text-[10px] text-amber-600 font-bold mt-1">
                     ملاحظة: تظهر فقط الأقسام المصرح لك بإدارتها ({Array.isArray(currentOperatorPerms.allowedCategories) ? currentOperatorPerms.allowedCategories.length : 0} قسم).
                   </p>
                 )}
@@ -4610,7 +5567,7 @@ export default function AdminPanel({
                     >
                       إضافة رابط
                     </button>
-                    <label className="cursor-pointer bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-3 py-2 rounded-xl text-xs shrink-0 flex items-center gap-1 shadow-xs transition-all active:scale-95">
+                    <label className="cursor-pointer bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-3 py-2 rounded-xl text-xs shrink-0 flex items-center gap-1 shadow-xs transition-all active:scale-95">
                       <Upload className="w-3.5 h-3.5" />
                       <span>📷 صور من المعرض</span>
                       <input
@@ -5051,7 +6008,7 @@ export default function AdminPanel({
                     <button
                       type="button"
                       onClick={handleAddColor}
-                      className="w-full bg-[#B45309] hover:bg-[#92400E] text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs transition-all"
+                      className="w-full bg-[#B45309] hover:bg-[#d46d84] text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs transition-all"
                     >
                       <Plus className="w-4 h-4" />
                       <span>إضافة هذا اللون للخيارات المتاحة</span>
@@ -5249,81 +6206,116 @@ export default function AdminPanel({
                       </div>
                     )}
 
-                    {/* Mode 2: Name + Accent Color */}
-                    {sizeMode === 'color' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-slate-700 block">
-                            اسم المقاس:
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={40}
-                            placeholder="اسم المقاس (مثال: مقاس خاص، تفصيل ملكي)..."
-                            value={sizeInput}
-                            onChange={(e) => setSizeInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddSize();
-                              }
-                            }}
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs outline-none focus:border-indigo-600 focus:bg-white font-bold text-slate-900"
-                          />
-                        </div>
-
-                        {/* Interactive Color Box for Size Accent */}
-                        <InteractiveColorBox
-                          colorHex={sizeHex}
-                          onChangeHex={(newHex) => setSizeHex(newHex)}
-                          label="مربع الألوان لاختيار لون تمييز المقاس"
-                        />
-
-                        {/* Optional Gallery Image Link */}
-                        <div className="space-y-1 pt-1 border-t border-slate-100">
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 font-bold">
-                            <span className="flex items-center gap-1">
-                              <Link2 className="w-3.5 h-3.5 text-slate-400" />
-                              <span>ربط بصورة من المعرض (اختياري - تقلب الصورة تلقائياً عند النقر):</span>
-                            </span>
-                            {sizeLinkedImageIndex !== null && (
-                              <button
-                                type="button"
-                                onClick={() => setSizeLinkedImageIndex(null)}
-                                className="text-[10px] text-rose-500 hover:underline cursor-pointer"
-                              >
-                                إلغاء الربط
-                              </button>
-                            )}
-                          </div>
-                          {(productForm.images || []).length === 0 ? (
-                            <p className="text-[10px] text-slate-400 italic">ارفع صوراً للمنتج بالأعلى لتتمكن من ربطها هنا.</p>
-                          ) : (
-                            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-                              {productForm.images.map((imgUrl, imgIdx) => (
+                    {/* Mode 2: Name Linked to One of the Product's Existing Colors Above */}
+                    {sizeMode === 'color' && (() => {
+                      const productColorsAbove = normalizeProductColors(productForm.availableColors);
+                      return (
+                        <div className="space-y-3">
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-slate-700 block">
+                              اسم المقاس:
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={40}
+                              placeholder="اسم المقاس (مثال: 0-3 أشهر، مقاس خاص، تفصيل ملكي)..."
+                              value={sizeInput}
+                              onChange={(e) => setSizeInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleAddSize();
+                                }
+                              }}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs outline-none focus:border-indigo-600 focus:bg-white font-bold text-slate-900"
+                            />
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {PRESET_SIZES.map((ps) => (
                                 <button
-                                  key={imgIdx}
+                                  key={ps}
                                   type="button"
-                                  onClick={() => setSizeLinkedImageIndex(sizeLinkedImageIndex === imgIdx ? null : imgIdx)}
-                                  className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                                    sizeLinkedImageIndex === imgIdx
-                                      ? 'border-indigo-600 ring-2 ring-indigo-200 scale-105'
-                                      : 'border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100'
+                                  onClick={() => setSizeInput(ps)}
+                                  className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold transition-all cursor-pointer ${
+                                    sizeInput === ps
+                                      ? 'bg-indigo-600 text-white border-indigo-600'
+                                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-indigo-50 hover:border-indigo-300'
                                   }`}
                                 >
-                                  <img src={imgUrl} alt={`صورة ${imgIdx + 1}`} className="w-full h-full object-cover" />
-                                  {sizeLinkedImageIndex === imgIdx && (
-                                    <span className="absolute inset-0 bg-indigo-600/30 flex items-center justify-center">
-                                      <Check className="w-4 h-4 text-white drop-shadow-sm font-bold" />
-                                    </span>
-                                  )}
+                                  {ps}
                                 </button>
                               ))}
                             </div>
-                          )}
+                          </div>
+
+                          {/* Pick Color from Product's Existing Colors Above */}
+                          <div className="space-y-2 p-3 rounded-xl bg-slate-50/90 border border-slate-200/80">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-extrabold text-slate-800 flex items-center gap-1.5">
+                                <Palette className="w-3.5 h-3.5 text-indigo-600" />
+                                <span>اختر اللون المرتبط بهذا المقاس (من الألوان المضافة بالأعلى):</span>
+                              </span>
+                              {sizeLinkedColorName && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSizeLinkedColorName('')}
+                                  className="text-[10px] text-rose-500 font-bold hover:underline cursor-pointer shrink-0"
+                                >
+                                  إلغاء التحديد
+                                </button>
+                              )}
+                            </div>
+
+                            {productColorsAbove.length === 0 ? (
+                              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
+                                ⚠️ لم تتم إضافة ألوان في قسم «الألوان المتوفرة» بالأعلى بعد. أضف لوناً بالأعلى أولاً ليظهر هنا وتربط المقاس به.
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {productColorsAbove.map((c) => {
+                                  const isPicked = sizeLinkedColorName === c.name;
+                                  return (
+                                    <button
+                                      key={c.id || c.name}
+                                      type="button"
+                                      onClick={() => {
+                                        setSizeLinkedColorName(c.name);
+                                        if (c.hex) setSizeHex(c.hex);
+                                      }}
+                                      className={`px-3 py-1.5 rounded-xl border-2 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                                        isPicked
+                                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs scale-[1.02]'
+                                          : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40'
+                                      }`}
+                                    >
+                                      {c.type === 'image' && c.imageUrl ? (
+                                        <img
+                                          src={c.imageUrl}
+                                          alt={c.name}
+                                          className="w-5 h-5 rounded-md object-cover border border-white/60 shrink-0"
+                                        />
+                                      ) : (
+                                        <span
+                                          className={`w-3.5 h-3.5 rounded-full border shrink-0 inline-block ${
+                                            !c.hex ? c.bg : ''
+                                          } ${isPicked ? 'border-white' : 'border-black/15'}`}
+                                          style={{ backgroundColor: c.hex || undefined }}
+                                        />
+                                      )}
+                                      <span>{c.name}</span>
+                                      {isPicked && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            <p className="text-[10px] text-slate-500">
+                              عند اختيار العميل لهذا المقاس في صفحة المنتج، سيتم تحديد اللون المرتبط به تلقائياً وعرض الصورة المرتبطة بذلك اللون من قسم الألوان بالأعلى.
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Mode 3: Name + Image Thumbnail */}
                     {sizeMode === 'image' && (
@@ -5331,7 +6323,7 @@ export default function AdminPanel({
                         <input
                           type="text"
                           maxLength={40}
-                          placeholder="المقاس (مثال: مقاس 42، قالب قياسي مريح)..."
+                          placeholder="المقاس (مثال: طقم استقبال كامل، جدول المقاسات)..."
                           value={sizeInput}
                           onChange={(e) => setSizeInput(e.target.value)}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs outline-none focus:border-purple-600 focus:bg-white"
@@ -5395,27 +6387,35 @@ export default function AdminPanel({
                     <div className="flex flex-wrap gap-2">
                       {productForm.availableSizes.map((s, idx) => {
                         const name = typeof s === 'string' ? s : s.name;
-                        const type = typeof s === 'object' ? (s.type || (s.imageUrl ? 'image' : (s.hex ? 'color' : 'name'))) : 'name';
+                        const type = typeof s === 'object' ? (s.type || (s.imageUrl ? 'image' : ((s.hex || s.linkedColorName) ? 'color' : 'name'))) : 'name';
                         const hex = typeof s === 'object' ? s.hex : null;
+                        const linkedColorName = typeof s === 'object' ? s.linkedColorName : null;
+                        const linkedColorBg = typeof s === 'object' ? s.linkedColorBg : null;
                         const img = typeof s === 'object' ? s.imageUrl : null;
 
                         return (
                           <span
-                            key={idx}
+                            key={s.id || idx}
                             className="bg-white border border-indigo-200 text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-2 shadow-2xs"
                           >
                             {type === 'image' && img ? (
                               <img src={img} alt={name} className="w-5 h-5 rounded-md object-cover border border-slate-200" />
                             ) : type === 'color' ? (
                               <span
-                                className="w-2.5 h-2.5 rounded-full border border-black/10 inline-block shrink-0"
-                                style={{ backgroundColor: hex || '#6366F1' }}
+                                className={`w-2.5 h-2.5 rounded-full border border-black/15 inline-block shrink-0 ${!hex && linkedColorBg ? linkedColorBg : ''}`}
+                                style={{ backgroundColor: hex || (!linkedColorBg ? '#6366F1' : undefined) }}
                               />
                             ) : (
                               <span className="text-indigo-600 font-extrabold text-[10px]">#</span>
                             )}
 
                             <span>{name}</span>
+
+                            {linkedColorName && (
+                              <span className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-1.5 py-0.5 rounded-md font-bold">
+                                {linkedColorName}
+                              </span>
+                            )}
 
                             {img && type !== 'image' && (
                               <span title="مرتبط بصورة من المعرض">
@@ -5441,6 +6441,117 @@ export default function AdminPanel({
                 </div>
               </div>
 
+              {/* Unlimited Add-on Checkboxes (Name + Extra Price) */}
+              <div className="admin-addon-section p-3.5 rounded-2xl border space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckSquare className="w-4 h-4 admin-addon-accent-text shrink-0" />
+                    <div>
+                      <span className="font-extrabold text-xs block admin-addon-accent-text">
+                        خيارات وإضافات بسعر إضافي (مربعات اختيار غير محدودة)
+                      </span>
+                      <span className="text-[10px] text-slate-500 block">
+                        أضف أي عدد من المربعات (اسم + سعر يُضاف لسعر المنتج تلقائياً، أو 0 لخيار مثل «بدون»)
+                      </span>
+                    </div>
+                  </div>
+                  <span className="admin-addon-price-badge text-[10px] font-black px-2.5 py-1 rounded-full">
+                    {(Array.isArray(productForm.addonOptions) ? productForm.addonOptions.length : 0)} خيار
+                  </span>
+                </div>
+
+                {/* Add New Add-on Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input
+                    type="text"
+                    placeholder="اسم الخيار (مثال: مفرش - حواجز - مخدة، مرتبة، بدون)"
+                    value={addonNameInput}
+                    onChange={(e) => setAddonNameInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddAddonOption();
+                      }
+                    }}
+                    className="sm:col-span-6 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-200"
+                  />
+                  <div className="sm:col-span-3 relative">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="السعر الإضافي (0 = بدون)"
+                      value={addonPriceInput}
+                      onChange={(e) => setAddonPriceInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddAddonOption();
+                        }
+                      }}
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-200"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddAddonOption}
+                    className="admin-addon-btn sm:col-span-3 py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>إضافة مربع</span>
+                  </button>
+                </div>
+
+                {/* Existing Add-ons List (Inline Editable + Unlimited) */}
+                {Array.isArray(productForm.addonOptions) && productForm.addonOptions.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    {productForm.addonOptions.map((addon, idx) => {
+                      const numPrice = Number(addon.price) || 0;
+                      return (
+                        <div
+                          key={addon.id || idx}
+                          className="admin-addon-card p-2.5 rounded-xl border flex flex-wrap sm:flex-nowrap items-center gap-2 shadow-2xs"
+                        >
+                          <span className="admin-addon-price-badge w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0">
+                            {idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={addon.name}
+                            onChange={(e) => handleUpdateAddonOption(addon.id, 'name', e.target.value)}
+                            placeholder="اسم الخيار"
+                            className="flex-1 min-w-[140px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold outline-none"
+                          />
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[11px] font-black admin-addon-accent-text">+</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={addon.price}
+                              onChange={(e) => handleUpdateAddonOption(addon.id, 'price', e.target.value)}
+                              className="w-24 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-black text-center outline-none"
+                            />
+                            <span className="text-[10px] font-bold text-slate-500">ر.ي</span>
+                          </div>
+                          <span className="hidden md:inline-block admin-addon-price-badge text-[10px] font-extrabold px-2 py-1 rounded-lg shrink-0">
+                            {numPrice > 0 ? `+ ${formatAddonPrice(numPrice)} ر.ي` : 'بدون زيادة'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAddonOption(addon.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                            title="حذف هذا الخيار"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Custom Embroidery & Stock */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <label className={`flex items-start gap-2.5 p-3 rounded-xl border select-none ${
@@ -5456,11 +6567,11 @@ export default function AdminPanel({
                     className="w-4 h-4 accent-brand-600 rounded mt-0.5"
                   />
                   <div>
-                    <span className="font-bold text-slate-800 text-xs block">تغليف وإهداء ونقش مخصص متاح</span>
+                    <span className="font-bold text-slate-800 text-xs block">تطريز وتعديل اسم المولود متاح</span>
                     {!currentOperatorPerms.canToggleCustomName ? (
-                      <span className="text-[10px] text-rose-500 font-bold block mt-0.5">ليس لديك صلاحية لتعديل خيار التغليف والنقش</span>
+                      <span className="text-[10px] text-rose-500 font-bold block mt-0.5">ليس لديك صلاحية لتعديل خيار التطريز</span>
                     ) : (
-                      <span className="text-[10px] text-slate-500 block mt-0.5">يتيح للعميل كتابة الاسم أو كرت الإهداء واختيار لون الشريط</span>
+                      <span className="text-[10px] text-slate-500 block mt-0.5">يتيح للعميل كتابة اسم المولود واختيار لون الخيط</span>
                     )}
                   </div>
                 </label>
@@ -5490,6 +6601,44 @@ export default function AdminPanel({
                 </label>
               </div>
 
+              {/* "أهدِ من تحب" (Send as a Gift) Toggle & Optional Gift Wrap Price */}
+              <div className="admin-addon-section p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label className="flex items-start gap-2.5 select-none cursor-pointer flex-1">
+                  <input
+                    type="checkbox"
+                    checked={productForm.allowGift !== false}
+                    onChange={(e) => setProductForm({ ...productForm, allowGift: e.target.checked })}
+                    className="w-4 h-4 rounded mt-0.5 cursor-pointer"
+                    style={{ accentColor: 'var(--admin-accent, #B45309)' }}
+                  />
+                  <div>
+                    <span className="font-extrabold text-xs flex items-center gap-1.5 admin-addon-accent-text">
+                      <Gift className="w-3.5 h-3.5" />
+                      <span>إتاحة زر «أهدِ من تحب / أرسل كهدية» في صفحة المنتج</span>
+                    </span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                      يتيح للعميل إرسال المنتج كهدية مع اسم المُهدى إليه ورسالة إهداء وتغليف خاص
+                    </span>
+                  </div>
+                </label>
+
+                {productForm.allowGift !== false && (
+                  <div className="flex items-center gap-2 shrink-0 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+                    <span className="text-[11px] font-bold text-slate-600">سعر التغليف:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="0 (مجاني)"
+                      value={productForm.giftPrice}
+                      onChange={(e) => setProductForm({ ...productForm, giftPrice: e.target.value })}
+                      className="w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-black text-center outline-none"
+                    />
+                    <span className="text-[10px] font-bold text-slate-500">ر.ي</span>
+                  </div>
+                )}
+              </div>
+
               {/* Description */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">وصف المنتج ومميزاته</label>
@@ -5509,56 +6658,57 @@ export default function AdminPanel({
                   onClick={handleCloseProductModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
                 >
-                  إلغاء
+                  رجوع
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition-all active:scale-95"
+                  className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition-all active:scale-95"
                 >
                   {editingProduct ? 'حفظ التعديلات' : 'إضافة المنتج'}
                 </button>
               </div>
 
             </form>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 2: ADD / EDIT CATEGORY MODAL */}
+      {/* PAGE 2: ADD / EDIT CATEGORY FULL VIEW */}
       {/* ======================================================== */}
-      {isCategoryModalOpen && (
+      {isCategoryModalOpen && createPortal(
         <div 
           ref={categoryModalContainerRef}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6"
+          className="fixed inset-0 z-[9990] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-xl min-h-screen sm:min-h-0 sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-5 my-0 sm:my-3 transition-all">
-            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm pb-4 pt-1 border-b border-slate-100 flex justify-between items-center">
-              <div className="flex items-center gap-3">
+          {/* Full-Page Sticky Header */}
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={handleCloseCategoryModal}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
                   title="العودة"
                 >
                   <ArrowRight className="w-4 h-4" />
                   <span>رجوع</span>
                 </button>
-                <h3 className="text-lg font-black text-slate-900">
-                  {editingCategory ? `تعديل قسم: ${editingCategory.name}` : 'صفحة إضافة قسم جديد'}
+                <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
+                  {categoryType === 'banner'
+                    ? (editingCategory ? `تعديل بانر إعلاني: ${editingCategory.name}` : 'إضافة بانر إعلاني جديد')
+                    : (editingCategory ? `تعديل قسم: ${editingCategory.name}` : 'صفحة إضافة قسم جديد')}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={handleCloseCategoryModal}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-5">
 
             {categoryFormError && (
               <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold">
@@ -5569,52 +6719,102 @@ export default function AdminPanel({
 
             <form onSubmit={handleCategorySubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">اسم القسم المعروض *</label>
+                <label className="block font-bold text-slate-700 mb-1">
+                  {categoryType === 'banner' ? 'العنوان الرئيسي للبنر الإعلاني *' : 'اسم القسم المعروض *'}
+                </label>
                 <input
                   type="text"
                   required
-                  maxLength={80}
-                  placeholder="مثال: أحذية رجالية فاخرة"
+                  maxLength={categoryType === 'banner' ? 160 : 80}
+                  placeholder={categoryType === 'banner' ? 'مثال: أناقة التفاصيل تبدأ من أول غرزة...' : 'مثال: أطقم الاستقبال الملكية'}
                   value={categoryName}
                   onChange={(e) => setCategoryName(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-bold"
                 />
               </div>
 
+              {categoryType !== 'banner' && (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">اسم الستوري المختصر (للدائرة أعلى الموقع) *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={40}
+                    placeholder="مثال: استقبال"
+                    value={categoryStoryName}
+                    onChange={(e) => setCategoryStoryName(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-bold"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block font-bold text-slate-700 mb-1">اسم الستوري المختصر (للدائرة أعلى الموقع) *</label>
+                <label className="block font-bold text-slate-700 mb-1">
+                  {categoryType === 'banner' ? 'الشارة العلوية (فوق العنوان)' : 'العبارة المميزة أعلى عنوان القسم (شارة ✨)'}
+                </label>
                 <input
                   type="text"
-                  required
-                  maxLength={40}
-                  placeholder="مثال: رجالية"
-                  value={categoryStoryName}
-                  onChange={(e) => setCategoryStoryName(e.target.value)}
+                  maxLength={140}
+                  placeholder={categoryType === 'banner' ? 'مثال: الحبيشي لماركات الأحذية • إب' : 'مثال: كل غرزة تحكي قصة حب باسم صغيرك'}
+                  value={categoryTagline}
+                  onChange={(e) => setCategoryTagline(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-bold"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">وصف القسم (يظهر أسفل عنوان القسم)</label>
+                <label className="block font-bold text-slate-700 mb-1">
+                  {categoryType === 'banner' ? 'وصف البنر الإعلاني' : 'وصف القسم (يظهر أسفل عنوان القسم)'}
+                </label>
                 <input
                   type="text"
-                  maxLength={200}
-                  placeholder="مثال: جزمات أوكسفورد ولوفرز جلد طبيعي من أرقى الماركات"
+                  maxLength={categoryType === 'banner' ? 320 : 200}
+                  placeholder={categoryType === 'banner' ? 'وصف مختصر يظهر أسفل عنوان الإعلان...' : 'مثال: أطقم استقبال للمستشفى والزيارات من أقمشة تركية فاخرة'}
                   value={categorySubtitle}
                   onChange={(e) => setCategorySubtitle(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-medium"
                 />
               </div>
 
+              {categoryType === 'banner' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">نص الزر</label>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      placeholder="مثال: تصفحي جميع المنتجات"
+                      value={categoryButtonText}
+                      onChange={(e) => setCategoryButtonText(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">القسم المرتبط عند الضغط على الزر</label>
+                    <select
+                      value={categoryTargetCategory}
+                      onChange={(e) => setCategoryTargetCategory(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-bold"
+                    >
+                      <option value="all">جميع المنتجات</option>
+                      {safeCategories.filter(c => c && c.id && c.id !== 'all' && c.type !== 'banner').map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block font-bold text-slate-700 mb-1">صورة بنر القسم (رابط URL أو رفع)</label>
                 <div className="flex gap-2">
                   <input
                     type="url"
+                    dir="ltr"
                     placeholder="https://.../banner.jpg"
                     value={categoryImage}
                     onChange={(e) => setCategoryImage(e.target.value)}
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-mono outline-none focus:border-brand-500"
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-mono text-left outline-none focus:border-brand-500"
                   />
                   <label className="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-bold shrink-0 flex items-center gap-1">
                     <Upload className="w-3.5 h-3.5" />
@@ -5623,20 +6823,18 @@ export default function AdminPanel({
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) {
-                          if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-                            showToast('حجم بنر القسم كبير جداً! الحد الأقصى 5 ميجابايت.');
-                            return;
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        try {
+                          const res = await compressImageFile(file, 'banner');
+                          setCategoryImage(res.dataUrl);
+                          if (res.savingsPercent > 0) {
+                            showToast(`تم ضغط بنر القسم تلقائياً: ${formatBytes(res.originalSize)} ← ${formatBytes(res.compressedSize)} (-${res.savingsPercent}%)`);
                           }
-                          const reader = new FileReader();
-                          reader.onloadend = () => {
-                            if (typeof reader.result === 'string') {
-                              setCategoryImage(reader.result);
-                            }
-                          };
-                          reader.readAsDataURL(file);
+                        } catch (err) {
+                          showToast(err?.message || 'تعذر ضغط بنر القسم.');
                         }
                       }}
                     />
@@ -5650,96 +6848,181 @@ export default function AdminPanel({
                   onClick={handleCloseCategoryModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold cursor-pointer"
                 >
-                  إلغاء
+                  رجوع
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition-all active:scale-95"
+                  className="bg-[#B45309] hover:bg-[#D46B82] text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition-all active:scale-95"
                 >
                   {editingCategory ? 'حفظ التعديلات' : 'إضافة القسم'}
                 </button>
               </div>
             </form>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 3: ORDER DETAILS MODAL */}
+      {/* PAGE 3: ORDER DETAILS FULL VIEW */}
       {/* ======================================================== */}
-      {selectedOrder && (
+      {selectedOrder && createPortal(
         <div 
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6"
+          className="fixed inset-0 z-[9990] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-2xl min-h-screen sm:min-h-0 sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-5 my-0 sm:my-3 transition-all">
-            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm pb-4 pt-1 border-b border-slate-100 flex justify-between items-center">
-              <div className="flex items-center gap-3">
+          {/* Full-Page Sticky Header */}
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
                   title="العودة"
                 >
                   <ArrowRight className="w-4 h-4" />
                   <span>رجوع</span>
                 </button>
-                <div>
-                  <h3 className="text-lg font-black text-slate-900">تفاصيل الطلب: {selectedOrder.id}</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">تاريخ الطلب: {selectedOrder.date || 'اليوم'}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">تفاصيل الطلب: {selectedOrder.id}</h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">تاريخ الطلب: {selectedOrder.date || 'اليوم'}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedOrder(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-5">
 
             {/* Customer Details Box */}
             <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1.5 text-xs">
               <p><strong className="text-slate-900">العميل:</strong> {selectedOrder.customer?.name || 'غير معروف'}</p>
               <p><strong className="text-slate-900">الهاتف:</strong> <span dir="ltr">{selectedOrder.customer?.phone || 'غير مسجل'}</span></p>
-              <p><strong className="text-slate-900">العنوان:</strong> {selectedOrder.customer?.city || ''} - {selectedOrder.customer?.address || ''}</p>
-              <p><strong className="text-slate-900">طريقة الدفع:</strong> {getPaymentMethodLabel(selectedOrder.customer?.paymentMethod)}</p>
+              <p><strong className="text-slate-900">العنوان:</strong> {[selectedOrder.customer?.country, selectedOrder.customer?.city, selectedOrder.customer?.district, selectedOrder.customer?.address].filter(Boolean).join(' - ') || 'غير مسجل'}</p>
+              <p><strong className="text-slate-900">طريقة الدفع:</strong> {getPaymentMethodLabel(selectedOrder.customer?.paymentMethod, settingsForm.paymentMethodsConfig)}</p>
               {selectedOrder.customer?.paymentReference && (
-                <p><strong className="text-slate-900">الرقم المرجعي للعملية:</strong> <span className="font-mono text-amber-800" dir="ltr">{selectedOrder.customer.paymentReference}</span></p>
+                <p>
+                  <strong className="text-slate-900">الرقم المرجعي:</strong>{' '}
+                  <span className="font-mono font-bold text-brand-700">{selectedOrder.customer.paymentReference}</span>
+                </p>
+              )}
+              {Array.isArray(selectedOrder.customer?.paymentDetails) && selectedOrder.customer.paymentDetails.length > 0 && (
+                <div className="pt-2 mt-2 border-t border-slate-200 space-y-2">
+                  <p className="font-black text-slate-800 text-[11px]">تفاصيل ومرفقات الدفع المرسلة:</p>
+                  {selectedOrder.customer.paymentDetails.map((detail, dIdx) => (
+                    <div key={detail.id || dIdx} className="bg-white border border-slate-200 rounded-xl p-2.5">
+                      <span className="text-[11px] font-bold text-slate-600 block mb-1">{detail.label}:</span>
+                      {detail.type === 'image' ? (
+                        <a href={sanitizeUrl(detail.value, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                          <img
+                            src={sanitizeUrl(detail.value, DEFAULT_IMAGE)}
+                            alt={detail.label}
+                            className="max-h-48 rounded-xl border border-slate-200 object-contain hover:opacity-90 transition-opacity"
+                          />
+                        </a>
+                      ) : (
+                        <span className="font-mono font-bold text-slate-900 text-xs break-all">{detail.value}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(!selectedOrder.customer?.paymentDetails || selectedOrder.customer.paymentDetails.length === 0) && selectedOrder.customer?.paymentReceiptImage && (
+                <div className="pt-2 mt-2 border-t border-slate-200">
+                  <span className="font-bold text-slate-800 block mb-1">صورة إشعار التحويل:</span>
+                  <a href={sanitizeUrl(selectedOrder.customer.paymentReceiptImage, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                    <img
+                      src={sanitizeUrl(selectedOrder.customer.paymentReceiptImage, DEFAULT_IMAGE)}
+                      alt="إشعار التحويل"
+                      className="max-h-48 rounded-xl border border-slate-200 object-contain"
+                    />
+                  </a>
+                </div>
               )}
             </div>
 
+            {/* Order-Level Gift Banner (if customer gifted entire order) */}
+            {selectedOrder.orderGift?.enabled && selectedOrder.orderGift.recipientName && (
+              <div className="admin-addon-section p-3 rounded-2xl border text-xs space-y-1">
+                <span className="font-black admin-addon-accent-text flex items-center gap-1.5">
+                  <Gift className="w-4 h-4" />
+                  <span>طلب هدية موحّد لجميع الأصناف</span>
+                </span>
+                <p className="text-slate-700 font-bold">
+                  المُهدى إليه: {selectedOrder.orderGift.recipientName}
+                  {selectedOrder.orderGift.recipientPhone ? ` (${selectedOrder.orderGift.recipientPhone})` : ''}
+                </p>
+                <p className="text-slate-600 font-medium">
+                  المُرسِل: {selectedOrder.orderGift.hideSender ? 'هدية مفاجئة (بدون اسم)' : (selectedOrder.orderGift.senderName || 'غير محدد')}
+                </p>
+                {selectedOrder.orderGift.message && (
+                  <p className="text-slate-800 bg-white/80 p-2 rounded-xl border border-slate-200/70">
+                    رسالة الإهداء: "{selectedOrder.orderGift.message}"
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Order Items List */}
             <div className="space-y-3">
-              <h4 className="font-bold text-slate-800 text-xs">الأصناف والتخصيص المطلوب ({selectedOrder.items?.length || 0}):</h4>
+              <h4 className="font-bold text-slate-800 text-xs">الأصناف والتطريز المطلوب ({selectedOrder.items?.length || 0}):</h4>
               <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {(Array.isArray(selectedOrder.items) ? selectedOrder.items : []).map((item, idx) => (
-                  <div key={idx} className="p-3 bg-white rounded-2xl border border-slate-200 flex items-center gap-3">
-                    <img 
-                      src={sanitizeUrl(item.image, DEFAULT_IMAGE)} 
-                      alt={item.name || 'منتج'} 
-                      className="w-12 h-12 rounded-xl object-cover shrink-0" 
-                    />
-                    <div className="flex-1 text-xs">
-                      <p className="font-bold text-slate-900">{item.name}</p>
-                      <div className="flex flex-wrap gap-1 mt-1 text-[11px] text-slate-600">
-                        {item.selectedSize && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">المقاس: {item.selectedSize}</span>}
-                        {item.selectedColor && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">اللون: {item.selectedColor}</span>}
-                        {item.customBabyName && (
-                          <span className="bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded font-black">
-                            تخصيص: "{item.customBabyName}"
-                          </span>
-                        )}
+                {(Array.isArray(selectedOrder.items) ? selectedOrder.items : []).map((item, idx) => {
+                  const sizeVal = item.selectedSize || item.size;
+                  const colorVal = item.selectedColor || item.color;
+                  const embroideryVal = item.customBabyName || item.embroideryName;
+                  return (
+                    <div key={idx} className="p-3 bg-white rounded-2xl border border-slate-200 flex items-center gap-3">
+                      <img 
+                        src={sanitizeUrl(item.image, DEFAULT_IMAGE)} 
+                        alt={item.name || 'منتج'} 
+                        className="w-12 h-12 rounded-xl object-cover shrink-0" 
+                      />
+                      <div className="flex-1 text-xs">
+                        <p className="font-bold text-slate-900">{item.name}</p>
+                        <div className="flex flex-wrap gap-1 mt-1 text-[11px] text-slate-600">
+                          {sizeVal && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">المقاس: {sizeVal}</span>}
+                          {colorVal && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">اللون: {colorVal}</span>}
+                          {embroideryVal && (
+                            <span className="bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded font-black">
+                              تطريز اسم: "{embroideryVal}"
+                            </span>
+                          )}
+                          {Array.isArray(item.selectedAddons) && item.selectedAddons.map((addon, aIdx) => (
+                            <span
+                              key={addon.id || aIdx}
+                              className="admin-addon-price-badge px-1.5 py-0.5 rounded font-bold"
+                            >
+                              + {addon.name}{Number(addon.price) > 0 ? ` (+${addon.price} ر.ي)` : ''}
+                            </span>
+                          ))}
+                          {item.isGift && item.giftDetails && (
+                            <div className="w-full mt-1 p-2 rounded-xl admin-addon-section border text-[10px] space-y-0.5">
+                              <span className="font-black admin-addon-accent-text flex items-center gap-1">
+                                <Gift className="w-3 h-3" />
+                                هدية إلى: {item.giftDetails.recipientName}
+                                {item.giftDetails.recipientPhone ? ` (${item.giftDetails.recipientPhone})` : ''}
+                              </span>
+                              <span className="block text-slate-600 font-bold">
+                                المُرسِل: {item.giftDetails.hideSender ? 'هدية مفاجئة (بدون اسم)' : (item.giftDetails.senderName || 'غير محدد')}
+                              </span>
+                              {item.giftDetails.message && (
+                                <span className="block text-slate-700">الرسالة: "{item.giftDetails.message}"</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-left shrink-0">
+                        <span className="font-bold text-slate-900 text-xs">{item.price} ر.ي</span>
+                        <span className="block text-[10px] text-slate-400">الكمية: {item.quantity || 1}</span>
                       </div>
                     </div>
-                    <div className="text-left shrink-0">
-                      <span className="font-bold text-slate-900 text-xs">{item.price} ر.ي</span>
-                      <span className="block text-[10px] text-slate-400">الكمية: {item.quantity || 1}</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -5788,8 +7071,10 @@ export default function AdminPanel({
                   type="button"
                   onClick={async () => {
                     const cleanFee = Math.max(0, Math.round(Number(orderShippingFeeInput) || 0));
+                    const currentMeta = getOrderStatusMeta(selectedOrder.status);
+                    const targetStatus = currentMeta.isPending ? 'جاري المعالجة' : currentMeta.value;
                     if (typeof onUpdateOrderStatus === 'function') {
-                      await onUpdateOrderStatus(selectedOrder.id, 'قيد التجهيز', {
+                      await onUpdateOrderStatus(selectedOrder.id, targetStatus, {
                         shippingCost: cleanFee,
                         approveShipping: true
                       });
@@ -5800,7 +7085,7 @@ export default function AdminPanel({
                       prev
                         ? {
                             ...prev,
-                            status: 'قيد التجهيز',
+                            status: targetStatus,
                             shippingCost: cleanFee,
                             shippingApprovedByAdmin: true,
                             shippingPendingApproval: false,
@@ -5809,11 +7094,45 @@ export default function AdminPanel({
                         : prev
                     );
                   }}
-                  className="flex-1 bg-[#B45309] hover:bg-[#92400E] text-white font-black px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  className="flex-1 bg-[#B45309] hover:bg-[#D46B82] text-white font-black px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>موافقة وتأكيد مبلغ التوصيل</span>
                 </button>
+              </div>
+
+              {/* Status Sync & Archive Action inside Order Details */}
+              <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                <select
+                  value={getOrderStatusMeta(selectedOrder.status).value}
+                  onChange={async (e) => {
+                    const nextStatus = e.target.value;
+                    if (typeof onUpdateOrderStatus === 'function') {
+                      await onUpdateOrderStatus(selectedOrder.id, nextStatus);
+                    }
+                  }}
+                  className={`flex-1 min-w-[150px] rounded-xl px-3 py-2 text-xs font-bold outline-none border cursor-pointer ${getOrderStatusMeta(selectedOrder.status).selectClass}`}
+                >
+                  {ORDER_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+                {!isOrderArchived(selectedOrder) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (typeof onArchiveOrder === 'function') {
+                        await onArchiveOrder(selectedOrder.id);
+                      } else if (typeof onUpdateOrderStatus === 'function') {
+                        await onUpdateOrderStatus(selectedOrder.id, 'منتهية', { archive: true });
+                      }
+                    }}
+                    className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Archive className="w-4 h-4" />
+                    <span>إنهاء وأرشفة</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -5830,53 +7149,73 @@ export default function AdminPanel({
               <button
                 type="button"
                 onClick={() => setSelectedOrder(null)}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-5 py-2.5 rounded-xl text-xs"
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-5 py-2.5 rounded-xl text-xs cursor-pointer flex items-center gap-1.5"
               >
-                إغلاق
+                <ArrowRight className="w-3.5 h-3.5" />
+                <span>رجوع</span>
               </button>
             </div>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 4: IN-APP CONFIRMATION DIALOG (Non-blocking) */}
+      {/* PAGE 4: IN-APP CONFIRMATION FULL VIEW */}
       {/* ======================================================== */}
-      {confirmDialog.isOpen && (
+      {confirmDialog.isOpen && createPortal(
         <div 
           role="alertdialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-[9999] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-100 space-y-4 text-center">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-black text-slate-900">{confirmDialog.title}</h3>
-            <p className="text-xs text-slate-500 leading-relaxed">{confirmDialog.message}</p>
-            <div className="flex items-center justify-center gap-2 pt-2">
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-xl mx-auto flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer"
               >
-                إلغاء
+                <ArrowRight className="w-4 h-4" />
+                <span>رجوع</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (typeof confirmDialog.onConfirm === 'function') {
-                    confirmDialog.onConfirm();
-                  }
-                  setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
-                }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition-colors"
-              >
-                تأكيد الحذف
-              </button>
+              <h3 className="text-sm sm:text-base font-black text-slate-900">{confirmDialog.title}</h3>
+            </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-xl mx-auto px-4 py-10">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-5 text-center">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                <AlertTriangle className="w-7 h-7" />
+              </div>
+              <h3 className="text-lg font-black text-slate-900">{confirmDialog.title}</h3>
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">{confirmDialog.message}</p>
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
+                  className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  رجوع وإلغاء
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof confirmDialog.onConfirm === 'function') {
+                      confirmDialog.onConfirm();
+                    }
+                    setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+                  }}
+                  className="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition-colors cursor-pointer"
+                >
+                  تأكيد الحذف
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
@@ -5915,6 +7254,19 @@ export default function AdminPanel({
             showToast(`تمت إضافة المستخدم الجديد (${userData.name}) بنجاح!`);
           }
         }}
+      />
+
+      {/* ======================================================== */}
+      {/* MODAL 7: MONTHLY OUTGOING ITEMS PRINTABLE REPORT */}
+      {/* ======================================================== */}
+      <OrdersMonthlyReportModal
+        isOpen={isOrdersReportModalOpen}
+        onClose={() => setIsOrdersReportModalOpen(false)}
+        orders={safeOrders}
+        products={safeProducts}
+        categories={safeCategories}
+        users={safeUsers}
+        storeSettings={settingsForm}
       />
 
     </div>
