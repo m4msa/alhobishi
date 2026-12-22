@@ -687,7 +687,7 @@ export default function CheckoutModal({
                                 : 'border-slate-200 hover:bg-slate-50'
                             }`}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <input
                                 type="radio"
                                 name="paymentMethod"
@@ -704,9 +704,9 @@ export default function CheckoutModal({
                                 }}
                                 className="accent-brand-600 shrink-0"
                               />
-                              <span className="text-xs font-bold text-slate-800 truncate">{method.label}</span>
+                              <span className="text-[11px] sm:text-xs font-bold text-slate-800 leading-tight whitespace-normal">{method.label}</span>
                             </div>
-                            <PaymentMethodLogo methodId={method.id} logoUrl={method.logoUrl} size="sm" />
+                            <PaymentMethodLogo methodId={method.id} logoUrl={method.logoUrl} size="md" />
                           </label>
                         );
                       })}
