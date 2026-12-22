@@ -196,7 +196,7 @@ export default function AdminPanel({
     paymentMethodsConfig: resolvePaymentMethodsConfig(storeSettings?.paymentMethodsConfig)
   });
 
-  const [activePaymentConfigMethod, setActivePaymentConfigMethod] = useState('apple-pay');
+  const [activePaymentConfigMethod, setActivePaymentConfigMethod] = useState('jaib');
   const [newPaymentMethodName, setNewPaymentMethodName] = useState('');
   const [newPaymentMethodLogo, setNewPaymentMethodLogo] = useState('');
 
@@ -4097,7 +4097,7 @@ export default function AdminPanel({
                     maxLength={80}
                     value={newPaymentMethodName}
                     onChange={(e) => setNewPaymentMethodName(e.target.value)}
-                    placeholder="أضف وسيلة دفع جديدة (مثال: مصرف الراجحي، البنك الأهلي، PayPal...)"
+                    placeholder="أضف وسيلة دفع جديدة (مثال: بنك التضامن، كاك بنك، سبأ كاش...)"
                     className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-brand-500"
                   />
                   <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0">
@@ -4340,7 +4340,7 @@ export default function AdminPanel({
                                   maxLength={300}
                                   value={field.value || ''}
                                   onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { value: e.target.value })}
-                                  placeholder="مثال: SA00 0000 0000 0000 0000 0000 — مصرف الراجحي"
+                                  placeholder="مثال: 3001234567 — بنك الكريمي / رقم المحفظة"
                                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-mono font-bold outline-none focus:border-brand-500"
                                 />
                               </div>

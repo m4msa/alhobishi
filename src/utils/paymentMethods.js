@@ -2,7 +2,7 @@ export const MAX_PAYMENT_FIELDS = 20;
 export const MAX_PAYMENT_METHODS = 30;
 
 export const PAYMENT_FIELD_TYPES = [
-  { value: 'readonly', label: 'للقراءة فقط (عرض ثابت مثل رقم الحساب)' },
+  { value: 'readonly', label: 'للقراءة فقط (عرض ثابت مثل رقم الحساب أو رقم المحفظة)' },
   { value: 'text', label: 'للقراءة والكتابة (يدخلها العميل مثل الرقم المرجعي)' },
   { value: 'image', label: 'إرفاق صورة (مثل صورة إشعار التحويل)' }
 ];
@@ -16,81 +16,74 @@ export const PAYMENT_METHODS_CATALOG = [
     activeClass: 'border-emerald-500 bg-emerald-50/60 shadow-xs'
   },
   {
-    id: 'mada',
-    label: 'مدى (Mada)',
-    badge: 'مدى',
+    id: 'jaib',
+    label: 'جيب',
+    badge: 'محفظة جيب',
     defaultEnabled: true,
-    activeClass: 'border-brand-500 bg-brand-50/50 shadow-xs'
+    activeClass: 'border-red-500 bg-red-50/50 shadow-xs'
   },
   {
-    id: 'apple-pay',
-    label: 'Apple Pay',
-    badge: 'Apple Pay',
+    id: 'jawali',
+    label: 'جوالي',
+    badge: 'محفظة جوالي',
     defaultEnabled: true,
-    activeClass: 'border-slate-900 bg-slate-50 shadow-xs'
+    activeClass: 'border-emerald-600 bg-emerald-50/50 shadow-xs'
   },
   {
-    id: 'tabby',
-    label: 'تابي',
-    badge: '4 دفعات',
+    id: 'kuraimi',
+    label: 'الكريمي جوال',
+    badge: 'بنك الكريمي',
     defaultEnabled: true,
-    activeClass: 'border-emerald-400 bg-emerald-50/40 shadow-xs'
+    activeClass: 'border-blue-800 bg-blue-50/50 shadow-xs'
   },
   {
-    id: 'tamara',
-    label: 'تمارا',
-    badge: '4 دفعات',
+    id: 'mfloos',
+    label: 'إم فلوس',
+    badge: 'M-Floos',
     defaultEnabled: true,
-    activeClass: 'border-amber-400 bg-amber-50/40 shadow-xs'
+    activeClass: 'border-violet-600 bg-violet-50/50 shadow-xs'
   },
   {
-    id: 'stc-pay',
-    label: 'STC Pay',
-    badge: 'stc pay',
+    id: 'cash',
+    label: 'كاش',
+    badge: 'محفظة كاش',
     defaultEnabled: true,
-    activeClass: 'border-purple-500 bg-purple-50/50 shadow-xs'
+    activeClass: 'border-orange-500 bg-orange-50/50 shadow-xs'
   },
   {
-    id: 'visa',
-    label: 'بطاقة بنكية',
-    badge: 'Visa / MC',
+    id: 'mobile-money',
+    label: 'موبايل موني',
+    badge: 'Mobile Money',
     defaultEnabled: true,
-    activeClass: 'border-brand-500 bg-brand-50/50 shadow-xs'
+    activeClass: 'border-rose-600 bg-rose-50/50 shadow-xs'
+  },
+  {
+    id: 'pyes',
+    label: 'بيس',
+    badge: 'Pyes',
+    defaultEnabled: true,
+    activeClass: 'border-green-600 bg-green-50/50 shadow-xs'
+  },
+  {
+    id: 'onecash',
+    label: 'ون كاش',
+    badge: 'OneCash',
+    defaultEnabled: true,
+    activeClass: 'border-sky-600 bg-sky-50/50 shadow-xs'
+  },
+  {
+    id: 'floosak',
+    label: 'فلوسك',
+    badge: 'Floosak',
+    defaultEnabled: true,
+    activeClass: 'border-amber-500 bg-amber-50/60 shadow-xs'
   },
   {
     id: 'bank-transfer',
     label: 'تحويل بنكي',
-    badge: 'الراجحي / الأهلي / الإنماء',
+    badge: 'الكريمي / كاك بنك / التضامن',
     defaultEnabled: false,
     activeClass: 'border-sky-500 bg-sky-50/50 shadow-xs'
-  },
-  {
-    id: 'urpay',
-    label: 'يورباي (urpay)',
-    badge: 'urpay',
-    defaultEnabled: false,
-    activeClass: 'border-blue-500 bg-blue-50/50 shadow-xs'
-  },
-  {
-    id: 'mispay',
-    label: 'MISpay',
-    badge: 'تقسيط',
-    defaultEnabled: false,
-    activeClass: 'border-indigo-500 bg-indigo-50/50 shadow-xs'
-  },
-  {
-    id: 'barq',
-    label: 'برق (barq)',
-    badge: 'barq',
-    defaultEnabled: false,
-    activeClass: 'border-sky-500 bg-slate-50 shadow-xs'
-  },
-  {
-    id: 'tiqmo',
-    label: 'تيكمو (tiqmo)',
-    badge: 'tiqmo',
-    defaultEnabled: false,
-    activeClass: 'border-violet-500 bg-violet-50/50 shadow-xs'
   }
 ];
 
@@ -120,7 +113,7 @@ export function getDefaultFieldsForMethod(methodId) {
       label: 'الرقم المرجعي للعملية',
       type: 'text',
       value: '',
-      placeholder: 'أدخل الرقم المرجعي بعد التحويل أو الدفع...',
+      placeholder: 'أدخل الرقم المرجعي أو رقم الحوالة بعد الدفع...',
       required: true
     },
     {
@@ -168,7 +161,7 @@ export function resolvePaymentMethodsConfig(rawConfig) {
   if (!rawConfig || typeof rawConfig !== 'object') return defaults;
 
   const resolved = {};
-  // 1. Built-in Saudi & international catalog methods
+  // 1. Built-in Yemeni wallets & payment catalog methods
   for (const m of PAYMENT_METHODS_CATALOG) {
     const saved = rawConfig[m.id];
     if (saved && typeof saved === 'object') {
