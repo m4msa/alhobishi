@@ -6,54 +6,54 @@ export const DEFAULT_THEME_COLORS = {
   // -------------------------------------------------------------------------
   // 1. الواجهة الرئيسية والأشرطة والخطوط العامة (Storefront Chrome & Base)
   // -------------------------------------------------------------------------
-  headerBgColor: '#DF7E93',
-  secondaryColor: '#E88E9F',
+  headerBgColor: '#B45309',
+  secondaryColor: '#D97706',
   headerTextColor: '#FFFFFF',
-  announcementBgColor: '#C9667D',
+  announcementBgColor: '#92400E',
   announcementTextColor: '#FFFFFF',
   subHeaderBgColor: '#FFFFFF',
   subHeaderTextColor: '#334155',
-  storeBgColor: '#FDF1F4',
+  storeBgColor: '#FFFBEB',
   cardBgColor: '#FFFFFF',
   surfaceAltBgColor: '#F8FAFC',
-  borderColor: '#FCE7F3',
+  borderColor: '#FDE68A',
   textPrimaryColor: '#0F172A',
   textSecondaryColor: '#64748B',
-  accentColor: '#DF7E93',
-  buttonBgColor: '#DF7E93',
+  accentColor: '#B45309',
+  buttonBgColor: '#B45309',
   buttonTextColor: '#FFFFFF',
-  primaryColor: '#DF7E93', // legacy mirror kept synced with buttonBgColor
-  mobileNavBgColor: '#DF7E93',
+  primaryColor: '#B45309', // legacy mirror kept synced with buttonBgColor
+  mobileNavBgColor: '#B45309',
   mobileNavTextColor: '#FFFFFF',
-  footerBgColor: '#FCECEF',
+  footerBgColor: '#FEF3C7',
   footerTextColor: '#334155',
 
   // -------------------------------------------------------------------------
   // 2. البانر الرئيسي والأقسام المصورة (Hero Banner & Visual Categories)
   // -------------------------------------------------------------------------
-  heroSectionBgColor: '#FDF1F4',
-  heroBadgeBgColor: '#A32E45',
+  heroSectionBgColor: '#FFFBEB',
+  heroBadgeBgColor: '#78350F',
   heroBadgeTextColor: '#FFFFFF',
-  heroBtnBgColor: '#A32E45',
+  heroBtnBgColor: '#78350F',
   heroBtnTextColor: '#FFFFFF',
-  heroDotActiveColor: '#A32E45',
+  heroDotActiveColor: '#B45309',
   categoryTitleColor: '#0F172A',
-  categoryUnderlineColor: '#DF7E93',
-  categoryCardBorderColor: '#E2E8F0',
+  categoryUnderlineColor: '#B45309',
+  categoryCardBorderColor: '#FDE68A',
 
   // -------------------------------------------------------------------------
   // 3. الستوريات والقصص التفاعلية (Stories Strip & Modal)
   // -------------------------------------------------------------------------
-  storyRingColor: '#DF7E93',
-  storyRingSecondaryColor: '#FDA4AF',
+  storyRingColor: '#B45309',
+  storyRingSecondaryColor: '#D97706',
   storyLabelColor: '#334155',
   storyModalBgColor: '#000000',
-  storyBadgeBgColor: '#DF7E93',
+  storyBadgeBgColor: '#B45309',
   storyBadgeTextColor: '#FFFFFF',
   storyPriceTextColor: '#FCD34D',
   storyCartBtnBgColor: '#FFFFFF',
   storyCartBtnTextColor: '#0F172A',
-  storyShopBtnBgColor: '#DF7E93',
+  storyShopBtnBgColor: '#B45309',
   storyShopBtnTextColor: '#FFFFFF',
 
   // -------------------------------------------------------------------------
@@ -62,34 +62,34 @@ export const DEFAULT_THEME_COLORS = {
   productCardBgColor: '#FFFFFF',
   productCardBorderColor: '#E2E8F0',
   productCardTitleColor: '#1E293B',
-  productCardPriceColor: '#DF7E93',
+  productCardPriceColor: '#B45309',
   productCardStarColor: '#FBBF24',
   productCardStarEmptyColor: '#E2E8F0',
-  productCardFavColor: '#F43F5E',
-  productCardTagBgColor: '#FDF2F8',
+  productCardFavColor: '#B45309',
+  productCardTagBgColor: '#FEF9C3',
   productCardTagTextColor: '#64748B',
-  productCardBtnBgColor: '#DF7E93',
+  productCardBtnBgColor: '#B45309',
   productCardBtnTextColor: '#FFFFFF',
   productCardAddedBgColor: '#059669',
 
   // -------------------------------------------------------------------------
-  // 5. صفحة المنتج من الداخل (Inner Product Page, Embroidery, Buy & WhatsApp)
+  // 5. صفحة المنتج من الداخل (Inner Product Page, Personalization, Buy & WhatsApp)
   // -------------------------------------------------------------------------
   productInnerBgColor: '#FFFFFF',
-  productInnerBorderColor: '#FCE7F3',
+  productInnerBorderColor: '#FDE68A',
   productInnerTitleColor: '#0F172A',
   productInnerDescColor: '#475569',
-  productInnerPriceBoxBgColor: '#FFF5F7',
-  productInnerPriceColor: '#DF7E93',
+  productInnerPriceBoxBgColor: '#FEF9C3',
+  productInnerPriceColor: '#B45309',
   productInnerTaxBgColor: '#FFFFFF',
   productInnerTaxTextColor: '#047857',
   productInnerStarColor: '#FBBF24',
-  embroideryBoxBgColor: '#FDF2F8',
-  embroideryBoxBorderColor: '#FBCFE8',
-  embroideryAccentColor: '#DF7E93',
+  embroideryBoxBgColor: '#FEF9C3',
+  embroideryBoxBorderColor: '#FDE68A',
+  embroideryAccentColor: '#B45309',
   productInnerOptionSelectedBgColor: '#0F172A',
   productInnerOptionSelectedTextColor: '#FFFFFF',
-  productInnerAddCartBgColor: '#DF7E93',
+  productInnerAddCartBgColor: '#B45309',
   productInnerAddCartTextColor: '#FFFFFF',
   productInnerAddedBgColor: '#059669',
   instantBuyBtnBgColor: '#0B7D52',
@@ -103,13 +103,13 @@ export const DEFAULT_THEME_COLORS = {
   // -------------------------------------------------------------------------
   // 6. الخصومات والكوبونات والشحن المجاني (Discounts, Coupons & Free Shipping)
   // -------------------------------------------------------------------------
-  discountBadgeBgColor: '#F43F5E',
+  discountBadgeBgColor: '#D97706',
   discountBadgeTextColor: '#FFFFFF',
   oldPriceTextColor: '#94A3B8',
-  freeShippingBoxBgColor: '#FDF2F8',
-  freeShippingBarBgColor: '#FCE7F3',
-  freeShippingBarFillColor: '#DF7E93',
-  couponBtnBgColor: '#DF7E93',
+  freeShippingBoxBgColor: '#FEF9C3',
+  freeShippingBarBgColor: '#FDE68A',
+  freeShippingBarFillColor: '#B45309',
+  couponBtnBgColor: '#B45309',
   couponBtnTextColor: '#FFFFFF',
   couponAppliedBgColor: '#ECFDF5',
   couponAppliedTextColor: '#047857',
@@ -117,17 +117,17 @@ export const DEFAULT_THEME_COLORS = {
   // -------------------------------------------------------------------------
   // 7. بطائق التعليقات وتقييمات العملاء (Reviews & Comment Cards)
   // -------------------------------------------------------------------------
-  reviewsAddBtnBgColor: '#DF7E93',
+  reviewsAddBtnBgColor: '#B45309',
   reviewsAddBtnTextColor: '#FFFFFF',
   reviewCardBgColor: '#FFFFFF',
   reviewCardBorderColor: '#E2E8F0',
-  reviewAvatarBgColor: '#FDF2F8',
-  reviewAvatarTextColor: '#DF7E93',
+  reviewAvatarBgColor: '#FEF9C3',
+  reviewAvatarTextColor: '#B45309',
   reviewStarColor: '#FBBF24',
   reviewAuthorColor: '#0F172A',
   reviewTextColor: '#334155',
   reviewDateColor: '#64748B',
-  reviewProductLinkColor: '#8F2338',
+  reviewProductLinkColor: '#78350F',
   reviewModalBgColor: '#FFFFFF',
   reviewModalTextColor: '#1E293B',
 
@@ -139,8 +139,8 @@ export const DEFAULT_THEME_COLORS = {
   sidebarFooterBgColor: '#F8FAFC',
   cartBgColor: '#FFFFFF',
   cartTextColor: '#0F172A',
-  cartAccentColor: '#DF7E93',
-  checkoutBtnBgColor: '#DF7E93',
+  cartAccentColor: '#B45309',
+  checkoutBtnBgColor: '#B45309',
   checkoutBtnTextColor: '#FFFFFF',
   checkoutWhatsappBgColor: '#059669',
   checkoutWhatsappTextColor: '#FFFFFF',
@@ -148,14 +148,14 @@ export const DEFAULT_THEME_COLORS = {
   // -------------------------------------------------------------------------
   // 9. لوحة تسجيل الدخول والحساب (Login, Register & Admin Auth)
   // -------------------------------------------------------------------------
-  authPageBgColor: '#FDF1F4',
+  authPageBgColor: '#FFFBEB',
   authCardBgColor: '#FFFFFF',
   authInputBgColor: '#F8FAFC',
   authTextColor: '#0F172A',
   authSubTextColor: '#64748B',
-  authButtonBgColor: '#DF7E93',
+  authButtonBgColor: '#B45309',
   authButtonTextColor: '#FFFFFF',
-  authLinkColor: '#DF7E93',
+  authLinkColor: '#B45309',
 
   // -------------------------------------------------------------------------
   // 10. لوحة التحكم بالكامل (Admin Panel, Tables & Modals)
@@ -166,7 +166,7 @@ export const DEFAULT_THEME_COLORS = {
   adminBorderColor: '#E2E8F0',
   adminTextColor: '#0F172A',
   adminSubTextColor: '#64748B',
-  adminAccentColor: '#DF7E93',
+  adminAccentColor: '#B45309',
   adminAccentTextColor: '#FFFFFF',
   adminModalHeaderBgColor: '#0F172A',
   adminSuccessBtnBgColor: '#059669',
@@ -245,9 +245,9 @@ function buildPresetColors({
 }
 
 const PRESET_SPECS = [
-  { id: 'royal-pink', name: 'وردي ملكي (الافتراضي)', primary: '#DF7E93', secondary: '#E88E9F', announcement: '#C9667D', bg: '#FDF1F4', footer: '#FCECEF', border: '#FCE7F3', softSurface: '#FFF5F7', darkLink: '#8F2338', badge: '#DF7E93' },
+  { id: 'royal-gold', name: 'ذهبي ملكي أنيق (الافتراضي)', primary: '#B45309', secondary: '#D97706', announcement: '#92400E', bg: '#FFFBEB', footer: '#FEF3C7', border: '#FDE68A', softSurface: '#FEF9C3', darkLink: '#78350F', badge: '#D97706' },
+  { id: 'royal-pink', name: 'وردي ملكي كلاسيكي', primary: '#DF7E93', secondary: '#E88E9F', announcement: '#C9667D', bg: '#FDF1F4', footer: '#FCECEF', border: '#FCE7F3', softSurface: '#FFF5F7', darkLink: '#8F2338', badge: '#DF7E93' },
   { id: 'blood-red', name: 'أحمر دموي ملكي', primary: '#991B1B', secondary: '#DC2626', announcement: '#7F1D1D', bg: '#FEF2F2', footer: '#FEE2E2', border: '#FECACA', softSurface: '#FFF1F2', darkLink: '#7F1D1D', badge: '#B91C1C' },
-  { id: 'royal-gold', name: 'ذهبي ملكي أنيق', primary: '#B45309', secondary: '#D97706', announcement: '#92400E', bg: '#FFFBEB', footer: '#FEF3C7', border: '#FDE68A', softSurface: '#FEF9C3', darkLink: '#78350F', badge: '#D97706' },
   { id: 'emerald-green', name: 'أخضر زمردي راقي', primary: '#059669', secondary: '#10B981', announcement: '#065F46', bg: '#ECFDF5', footer: '#D1FAE5', border: '#A7F3D0', softSurface: '#F0FDF4', darkLink: '#064E3B', badge: '#059669' },
   { id: 'lavender-purple', name: 'أرجواني لافندر فاخر', primary: '#9333EA', secondary: '#A855F7', announcement: '#6B21A8', bg: '#FAF5FF', footer: '#F3E8FF', border: '#E9D5FF', softSurface: '#F5F3FF', darkLink: '#581C87', badge: '#9333EA' },
   { id: 'warm-beige', name: 'بيج رملي دافئ', primary: '#9C7454', secondary: '#C29B78', announcement: '#7D5A3E', bg: '#FAF6F0', footer: '#F2E9DC', border: '#E6D7C3', softSurface: '#FBF8F3', darkLink: '#6B4C35', badge: '#8B6244' },
@@ -303,7 +303,7 @@ export const PRESET_COLOR_THEMES = PRESET_SPECS.map((spec) => ({
   primary: spec.primary,
   secondary: spec.secondary,
   colors:
-    spec.id === 'royal-pink'
+    spec.id === 'royal-gold'
       ? { ...DEFAULT_THEME_COLORS }
       : buildPresetColors(spec)
 }));
@@ -346,8 +346,8 @@ export const THEME_COLOR_SECTIONS = [
       { key: 'heroSectionBgColor', label: 'خلفية منطقة البانر الرئيسية', hint: 'يظهر خلف صندوق شرائح العرض الرئيسية أعلى الصفحة الرئيسية' },
       { key: 'heroBadgeBgColor', label: 'خلفية شارة العنوان بالبانر', hint: 'يظهر داخل الشارة العلوية فوق عنوان الشريحة بالبانر الرئيسي' },
       { key: 'heroBadgeTextColor', label: 'نص شارة العنوان بالبانر', hint: 'يظهر على نص الشارة العلوية داخل البانر الرئيسي' },
-      { key: 'heroBtnBgColor', label: 'خلفية زر "تسوقي الآن" بالبانر', hint: 'يظهر على زر الدعوة للعمل أسفل عنوان كل شريحة بالبانر' },
-      { key: 'heroBtnTextColor', label: 'نص زر "تسوقي الآن" بالبانر', hint: 'يظهر على النص والسهم داخل زر البانر الرئيسي' },
+      { key: 'heroBtnBgColor', label: 'خلفية زر "تسوق الآن" بالبانر', hint: 'يظهر على زر الدعوة للعمل أسفل عنوان كل شريحة بالبانر' },
+      { key: 'heroBtnTextColor', label: 'نص زر "تسوق الآن" بالبانر', hint: 'يظهر على النص والسهم داخل زر البانر الرئيسي' },
       { key: 'heroDotActiveColor', label: 'لون نقطة الشريحة النشطة', hint: 'يظهر على المؤشر المحدد أسفل شرائح البانر المتحرك' },
       { key: 'categoryTitleColor', label: 'عنوان ونصوص الأقسام المصورة', hint: 'يظهر على عنوان "الأقسام الرئيسية" وأسماء بطاقات الأقسام أسفل الصور' },
       { key: 'categoryUnderlineColor', label: 'الخط الزخرفي تحت عنوان الأقسام', hint: 'يظهر كخط مميز أسفل عبارة "الأقسام الرئيسية"' },
@@ -367,10 +367,10 @@ export const THEME_COLOR_SECTIONS = [
       { key: 'storyBadgeBgColor', label: 'خلفية شارة Story بالنافذة', hint: 'يظهر على علامة Story المميزة بجوار اسم المتجر أعلى القصة' },
       { key: 'storyBadgeTextColor', label: 'نص شارة Story بالنافذة', hint: 'يظهر على نص علامة Story داخل نافذة القصة' },
       { key: 'storyPriceTextColor', label: 'لون السعر داخل الستوري', hint: 'يظهر على سعر المنتج المعروض أسفل فيديو الستوري' },
-      { key: 'storyCartBtnBgColor', label: 'خلفية زر "أضيفي للسلة" بالستوري', hint: 'يظهر على زر الإضافة السريعة للسلة أسفل شاشة الستوري' },
-      { key: 'storyCartBtnTextColor', label: 'نص زر "أضيفي للسلة" بالستوري', hint: 'يظهر على الخط والأيقونة داخل زر السلة بشاشة الستوري' },
-      { key: 'storyShopBtnBgColor', label: 'خلفية زر "تسوقي القسم" بالستوري', hint: 'يظهر على زر الانتقال للقسم أسفل شاشة الستوري' },
-      { key: 'storyShopBtnTextColor', label: 'نص زر "تسوقي القسم" بالستوري', hint: 'يظهر على الكتابة والسهم داخل زر تسوق القسم بالستوري' }
+      { key: 'storyCartBtnBgColor', label: 'خلفية زر "أضف للسلة" بالستوري', hint: 'يظهر على زر الإضافة السريعة للسلة أسفل شاشة الستوري' },
+      { key: 'storyCartBtnTextColor', label: 'نص زر "أضف للسلة" بالستوري', hint: 'يظهر على الخط والأيقونة داخل زر السلة بشاشة الستوري' },
+      { key: 'storyShopBtnBgColor', label: 'خلفية زر "تسوق القسم" بالستوري', hint: 'يظهر على زر الانتقال للقسم أسفل شاشة الستوري' },
+      { key: 'storyShopBtnTextColor', label: 'نص زر "تسوق القسم" بالستوري', hint: 'يظهر على الكتابة والسهم داخل زر تسوق القسم بالستوري' }
     ]
   },
   {
@@ -386,8 +386,8 @@ export const THEME_COLOR_SECTIONS = [
       { key: 'productCardStarColor', label: 'لون النجوم في بطاقة المنتج', hint: 'يظهر على نجوم التقييم الذهبية/المملوءة أسفل عنوان المنتج بالخارج' },
       { key: 'productCardStarEmptyColor', label: 'لون النجوم الفارغة بالبطاقة', hint: 'يظهر على الجزء غير المكتمل من نجوم التقييم في الكرت الخارجي' },
       { key: 'productCardFavColor', label: 'لون أيقونة القلب (المفضلة)', hint: 'يظهر على زر وأيقونة القلب أعلى صورة المنتج في الكرت الخارجي' },
-      { key: 'productCardTagBgColor', label: 'خلفية شريط التطريز/التوصيل بالبطاقة', hint: 'يظهر كخلفية لملاحظة "تطريز الاسم مجاناً" أو "توصيل فوري" بالكرت' },
-      { key: 'productCardTagTextColor', label: 'نص شريط التطريز/التوصيل بالبطاقة', hint: 'يظهر على كتابة الميزة أسفل نجوم التقييم بالكرت الخارجي' },
+      { key: 'productCardTagBgColor', label: 'خلفية شريط التخصيص/التوصيل بالبطاقة', hint: 'يظهر كخلفية لملاحظة "تغليف هدية مجاناً" أو "متوفر بعدة مقاسات" بالكرت' },
+      { key: 'productCardTagTextColor', label: 'نص شريط التخصيص/التوصيل بالبطاقة', hint: 'يظهر على كتابة الميزة أسفل نجوم التقييم بالكرت الخارجي' },
       { key: 'productCardBtnBgColor', label: 'خلفية زر "أضف للسلة" بالبطاقة', hint: 'يظهر على زر الإضافة للسلة الرئيسي في بطاقة المنتج من الخارج' },
       { key: 'productCardBtnTextColor', label: 'نص زر "أضف للسلة" بالبطاقة', hint: 'يظهر على عبارة "أضف للسلة" والأيقونة داخل زر الكرت الخارجي' },
       { key: 'productCardAddedBgColor', label: 'خلفية زر "تمت الإضافة" بالبطاقة', hint: 'يظهر فور الضغط على الإضافة للسلة كحالة نجاح خضراء/مخصصة' }
@@ -397,20 +397,20 @@ export const THEME_COLOR_SECTIONS = [
     id: 'product_inner',
     shortTitle: 'المنتج (من الداخل)',
     title: 'قسم صفحة المنتج من الداخل وتفاصيل الشراء',
-    subtitle: 'قسم مستقل بالكامل لصفحة المنتج الداخلية: صندوق السعر، النجوم، التطريز، المقاسات، زر الشراء الفوري وزر الواتساب.',
+    subtitle: 'قسم مستقل بالكامل لصفحة الحذاء الداخلية: صندوق السعر، النجوم، تخصيص الإهداء، المقاسات، زر الشراء الفوري وزر الواتساب.',
     controls: [
       { key: 'productInnerBgColor', label: 'خلفية بطاقة المنتج الداخلية', hint: 'يظهر كخلفية للحاوية الرئيسية للمنتج وبطاقات المواصفات والشحن بالداخل' },
       { key: 'productInnerBorderColor', label: 'حدود صفحة المنتج الداخلية', hint: 'يظهر كخطوط فاصلة وحدود حول الصور المصغرة والمقاسات بالداخل' },
       { key: 'productInnerTitleColor', label: 'عنوان المنتج من الداخل', hint: 'يظهر على اسم المنتج الرئيسي الكبير داخل صفحة التفاصيل' },
-      { key: 'productInnerDescColor', label: 'وصف ومواصفات المنتج الداخلية', hint: 'يظهر على نص وصف المنتج وتعليمات الخامة والغسيل والتوصيل' },
+      { key: 'productInnerDescColor', label: 'وصف ومواصفات المنتج الداخلية', hint: 'يظهر على نص وصف الحذاء وتعليمات الخامة والعناية والتوصيل' },
       { key: 'productInnerPriceBoxBgColor', label: 'خلفية صندوق السعر بالداخل', hint: 'يظهر خلف السعر ونسبة التوفير وشارة الضريبة داخل صفحة المنتج' },
       { key: 'productInnerPriceColor', label: 'لون السعر الرئيسي بالداخل', hint: 'يظهر على الرقم الكبير لسعر المنتج داخل صندوق التسعير' },
       { key: 'productInnerTaxBgColor', label: 'خلفية شارة ضريبة القيمة المضافة', hint: 'يظهر خلف عبارة "شامل ضريبة القيمة المضافة" داخل صفحة المنتج' },
       { key: 'productInnerTaxTextColor', label: 'نص شارة ضريبة القيمة المضافة', hint: 'يظهر على نص "شامل ضريبة القيمة المضافة" داخل الصندوق' },
       { key: 'productInnerStarColor', label: 'لون نجوم التقييم داخل صفحة المنتج', hint: 'يظهر على نجوم ملخص التقييم وشاشة اختيار النجوم داخل صفحة المنتج' },
-      { key: 'embroideryBoxBgColor', label: 'خلفية صندوق تطريز اسم المولود', hint: 'يظهر كخلفية لقسم كتابة اسم المولود واختيار لون الخيط وإرفاق الباترون' },
-      { key: 'embroideryBoxBorderColor', label: 'حدود صندوق تطريز اسم المولود', hint: 'يظهر كإطار حول قسم التطريز وحقول الاسم والملاحظات بداخله' },
-      { key: 'embroideryAccentColor', label: 'لون تمييز وأزرار التطريز', hint: 'يظهر على أزرار لغة الاسم، أزرار ألوان الخيوط المختارة، وأيقونة الباترون' },
+      { key: 'embroideryBoxBgColor', label: 'خلفية صندوق التخصيص والإهداء', hint: 'يظهر كخلفية لقسم تخصيص نقش الاسم/الإهداء واختيار لون الختم وإرفاق التصميم' },
+      { key: 'embroideryBoxBorderColor', label: 'حدود صندوق التخصيص والإهداء', hint: 'يظهر كإطار حول قسم التخصيص وحقول الاسم والملاحظات بداخله' },
+      { key: 'embroideryAccentColor', label: 'لون تمييز وأزرار التخصيص', hint: 'يظهر على أزرار لغة النقش، أزرار الألوان المختارة، وأيقونة إرفاق التصميم' },
       { key: 'productInnerOptionSelectedBgColor', label: 'خلفية المقاس/اللون المختار', hint: 'يظهر عند تحديد العميل لمقاس أو لون معين داخل صفحة المنتج' },
       { key: 'productInnerOptionSelectedTextColor', label: 'نص المقاس/اللون المختار', hint: 'يظهر على نص المقاس أو اللون المحدد حالياً بالداخل' },
       { key: 'productInnerAddCartBgColor', label: 'خلفية زر "إضافة للسلة" الداخلي', hint: 'يظهر على الزر الرئيسي لإضافة المنتج للسلة من داخل صفحة المنتج' },
@@ -421,7 +421,7 @@ export const THEME_COLOR_SECTIONS = [
       { key: 'whatsappBtnBgColor', label: 'خلفية زر "استفسار واتساب سريع"', hint: 'يظهر على زر التواصل والاستفسار الفوري بالواتساب داخل صفحة المنتج' },
       { key: 'whatsappBtnTextColor', label: 'نص وأيقونة زر الواتساب الداخلي', hint: 'يظهر على عبارة "استفسار واتساب سريع" وأيقونة الواتساب بصفحة المنتج' },
       { key: 'whatsappBtnBorderColor', label: 'إطار زر الواتساب الداخلي', hint: 'يظهر كحدود محيطة بزر الواتساب داخل صفحة تفاصيل المنتج' },
-      { key: 'productInnerTrustBgColor', label: 'خلفية شارات الثقة (شحن/قطن/استرجاع)', hint: 'يظهر خلف المربعات الثلاثة المميزة أسفل أزرار الشراء بالداخل' },
+      { key: 'productInnerTrustBgColor', label: 'خلفية شارات الثقة (شحن/أصلي/استرجاع)', hint: 'يظهر خلف المربعات الثلاثة المميزة أسفل أزرار الشراء بالداخل' },
       { key: 'productInnerTrustTextColor', label: 'نصوص وأيقونات شارات الثقة', hint: 'يظهر على عناوين وأيقونات شارات الضمان والشحن السريع بالداخل' }
     ]
   },
@@ -519,7 +519,7 @@ export const THEME_COLOR_SECTIONS = [
   }
 ];
 
-export function normalizeHexColor(value, fallback = '#DF7E93') {
+export function normalizeHexColor(value, fallback = '#B45309') {
   if (typeof value !== 'string') return fallback;
   const trimmed = value.trim();
   if (/^#[0-9A-Fa-f]{6}$/.test(trimmed)) return trimmed.toUpperCase();

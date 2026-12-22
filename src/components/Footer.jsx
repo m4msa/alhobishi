@@ -1,11 +1,11 @@
 import React from 'react';
-import { Phone, Mail, MapPin, Instagram, ShieldCheck, MessageCircle, Youtube, Facebook, Twitter, Video, Ghost } from 'lucide-react';
+import { Phone, Mail, MapPin, Instagram, ShieldCheck, MessageCircle, Youtube, Facebook, Twitter, Video, Ghost, Send } from 'lucide-react';
 import { sanitizeUrl } from '../utils/security';
 
 export default function Footer({ storeSettings }) {
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
+  const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
   const logoUrl = sanitizeUrl(storeSettings?.logoUrl, '/logo.png') || '/logo.png';
-  const description = storeSettings?.storeDescription || 'نوفر أرقى مستلزمات المواليد والأمهات بأعلى جودة وعناية لملاككِ الصغير.';
+  const description = storeSettings?.storeDescription || 'نوفر أرقى الأحذية الرجالية والنسائية والأطفال، الكعب، الكوتشات، الصنادل، الجزمات، البواتي والبيادات بأعلى جودة وضمان أصالة.';
 
   const displayPhone = String(storeSettings?.displayPhoneNumber || '').trim();
   const whatsappNum = String(storeSettings?.whatsappNumber || '').replace(/[^0-9]/g, '');
@@ -57,9 +57,21 @@ export default function Footer({ storeSettings }) {
     },
     sanitizeUrl(storeSettings?.facebookUrl, '') && {
       key: 'facebook',
-      label: 'فيسبوك',
+      label: 'فيسبوك (الرجالي)',
       href: sanitizeUrl(storeSettings?.facebookUrl, ''),
       icon: Facebook
+    },
+    sanitizeUrl(storeSettings?.facebookWomensUrl, '') && {
+      key: 'facebookWomens',
+      label: 'فيسبوك (النسائي)',
+      href: sanitizeUrl(storeSettings?.facebookWomensUrl, ''),
+      icon: Facebook
+    },
+    sanitizeUrl(storeSettings?.telegramUrl, '') && {
+      key: 'telegram',
+      label: 'تيليجرام',
+      href: sanitizeUrl(storeSettings?.telegramUrl, ''),
+      icon: Send
     },
     sanitizeUrl(storeSettings?.youtubeUrl, '') && {
       key: 'youtube',
@@ -73,7 +85,7 @@ export default function Footer({ storeSettings }) {
   const hasPaymentsOrLegal = Boolean(showPaymentMethods || taxNumber || commercialRegister);
 
   return (
-    <footer className="storefront-footer bg-[#FCECEF]/90 text-slate-700 pt-12 pb-28 sm:pb-32 mt-16 border-t border-pink-200/80 w-full">
+    <footer className="storefront-footer bg-[#FEF3C7]/90 text-slate-700 pt-12 pb-28 sm:pb-32 mt-16 border-t border-amber-200/80 w-full">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Col 1: Brand Info */}
@@ -91,7 +103,7 @@ export default function Footer({ storeSettings }) {
               </p>
             )}
             {trustBadgeText && (
-              <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-700 bg-white/90 p-2.5 rounded-2xl border border-pink-200 shadow-2xs font-semibold">
+              <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-700 bg-white/90 p-2.5 rounded-2xl border border-amber-200 shadow-2xs font-semibold">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>{trustBadgeText}</span>
               </div>
@@ -101,7 +113,7 @@ export default function Footer({ storeSettings }) {
           {/* Col 2: Important Links (Optional) */}
           {showImportantLinks && (
             <div className="space-y-3 text-right">
-              <h3 className="text-sm font-bold text-slate-900 border-b border-pink-200/80 pb-2">روابط مهمة</h3>
+              <h3 className="text-sm font-bold text-slate-900 border-b border-amber-200/80 pb-2">روابط مهمة</h3>
               <ul className="space-y-2 text-xs text-slate-700 font-medium">
                 <li><a href="#top" className="hover:text-brand-700 transition-colors">من نحن</a></li>
                 <li><a href="#top" className="hover:text-brand-700 transition-colors">سياسة الخصوصية</a></li>
@@ -114,7 +126,7 @@ export default function Footer({ storeSettings }) {
           {/* Col 3: Customer Care & Social (Dynamic - only shown if admin entered data) */}
           {hasCustomerCare && (
             <div className="space-y-3 text-right">
-              <h3 className="text-sm font-bold text-slate-900 border-b border-pink-200/80 pb-2">خدمة العملاء والتواصل</h3>
+              <h3 className="text-sm font-bold text-slate-900 border-b border-amber-200/80 pb-2">خدمة العملاء والتواصل</h3>
               {(displayPhone || contactEmail || storeLocation) && (
                 <ul className="space-y-2.5 text-xs text-slate-700 font-medium">
                   {displayPhone && (
@@ -158,7 +170,7 @@ export default function Footer({ storeSettings }) {
                           href={item.href}
                           target={item.sameTab ? undefined : '_blank'}
                           rel={item.sameTab ? undefined : 'noopener noreferrer'}
-                          className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-white border border-pink-200 hover:border-brand-500 text-slate-700 hover:text-brand-700 transition-colors shadow-2xs text-[11px] font-bold"
+                          className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-white border border-amber-200 hover:border-brand-500 text-slate-700 hover:text-brand-700 transition-colors shadow-2xs text-[11px] font-bold"
                           title={item.label}
                         >
                           <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -175,16 +187,19 @@ export default function Footer({ storeSettings }) {
           {/* Col 4: Payments & Legal (Optional) */}
           {hasPaymentsOrLegal && (
             <div className="space-y-3 text-right">
-              <h3 className="text-sm font-bold text-slate-900 border-b border-pink-200/80 pb-2">طرق الدفع والتوثيق</h3>
+              <h3 className="text-sm font-bold text-slate-900 border-b border-amber-200/80 pb-2">طرق الدفع والتوثيق</h3>
               {showPaymentMethods && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">مدى mada</span>
-                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">Apple Pay</span>
-                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">Visa</span>
-                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">Mastercard</span>
-                  <span className="bg-white border border-slate-300 text-pink-700 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">تابي Tabby</span>
-                  <span className="bg-white border border-slate-300 text-amber-800 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">تمارا Tamara</span>
-                  <span className="bg-white border border-slate-300 text-purple-700 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">stc pay</span>
+                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">عند الاستلام</span>
+                  <span className="bg-white border border-slate-300 text-amber-800 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">محفظة جيب</span>
+                  <span className="bg-white border border-slate-300 text-amber-800 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">محفظة جوالي</span>
+                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">الكريمي جوال</span>
+                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">إم فلوس</span>
+                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">كاش</span>
+                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">موبايل موني</span>
+                  <span className="bg-white border border-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">بيس</span>
+                  <span className="bg-white border border-slate-300 text-amber-800 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">ون كاش</span>
+                  <span className="bg-white border border-slate-300 text-emerald-700 font-bold px-2.5 py-1 rounded-xl text-[11px] shadow-2xs">فلوسك (جميع المحافظ اليمنية)</span>
                 </div>
               )}
               {(taxNumber || commercialRegister) && (
@@ -198,14 +213,14 @@ export default function Footer({ storeSettings }) {
         </div>
 
         <div
-          className="theme-exempt border-t border-pink-200/80 pt-6 flex flex-col items-center text-center gap-2.5"
+          className="theme-exempt border-t border-amber-200/80 pt-6 flex flex-col items-center text-center gap-2.5"
           style={{ color: 'var(--store-footer-signature-text, #0F172A)' }}
         >
           <p className="text-sm sm:text-base font-extrabold leading-relaxed">
             جميع الحقوق محفوظة لصالح شركة{' '}
             <span
               className="font-black tracking-wider"
-              style={{ color: 'var(--store-footer-signature-accent, #BE185D)' }}
+              style={{ color: 'var(--store-footer-signature-accent, #B45309)' }}
             >
               A.M.A
             </span>{' '}
@@ -215,7 +230,7 @@ export default function Footer({ storeSettings }) {
             <span className="inline-flex items-center gap-1.5 tracking-wide" dir="ltr">
               <Phone
                 className="w-3.5 h-3.5 shrink-0"
-                style={{ color: 'var(--store-footer-signature-accent, #BE185D)' }}
+                style={{ color: 'var(--store-footer-signature-accent, #B45309)' }}
               />
               <span>+967 775302137</span>
             </span>
@@ -223,7 +238,7 @@ export default function Footer({ storeSettings }) {
             <span className="inline-flex items-center gap-1.5 tracking-wide" dir="ltr">
               <Mail
                 className="w-3.5 h-3.5 shrink-0"
-                style={{ color: 'var(--store-footer-signature-accent, #BE185D)' }}
+                style={{ color: 'var(--store-footer-signature-accent, #B45309)' }}
               />
               <span>msaawadi2016@gmail.com</span>
             </span>

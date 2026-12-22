@@ -1,6 +1,6 @@
 /**
  * Role-Based Access Control (RBAC) & Fine-Grained Permissions
- * Little Angel Store (الملاك الصغير)
+ * Al-Hubaishi Shoes Brands (الحبيشي لماركات الأحذية)
  * Clean Code Architecture
  */
 
@@ -9,7 +9,7 @@
  */
 export const EMPTY_PERMISSIONS = {
   categoriesMode: 'all', // 'all' | 'custom'
-  allowedCategories: [], // array of category IDs (e.g. ['hospital-sets', 'custom-embroidery'])
+  allowedCategories: [], // array of category IDs (e.g. ['mens-shoes', 'womens-shoes'])
   
   // 1. إضافة المنتجات
   canAddProduct: false,             // صلاحية إضافة منتج جديد
@@ -23,7 +23,7 @@ export const EMPTY_PERMISSIONS = {
   canEditProductImages: false,      // تعديل وإضافة أو حذف صور المنتج
   canEditProductVideos: false,      // تعديل وإضافة أو حذف فيديو المنتج
   canToggleStock: false,            // هل يوجد هذا الصنف أم لا يوجد (المخزون والتوفر)
-  canToggleCustomName: false,       // التطريز حسب الاسم (هل يقبل تطريز اسم المولود أم لا)
+  canToggleCustomName: false,       // تخصيص الإهداء والنقش (هل يقبل التخصيص أم لا)
   canEditProductColors: false,      // تعديل وإضافة أو حذف ألوان المنتج
   canEditProductSizes: false,       // تعديل وإضافة أو حذف مقاسات المنتج
   
@@ -84,7 +84,7 @@ export const ROLE_PRESETS = {
   },
   supervisor: {
     label: 'مشرف أقسام ومنتجات (Supervisor)',
-    description: 'إدارة المنتجات في الأقسام، تعديل الأسعار، التحكم في توفر الصنف، وتفعيل تطريز اسم المولود وإدارة الطلبات.',
+    description: 'إدارة موديلات الأحذية في الأقسام، تعديل الأسعار، التحكم في توفر المقاسات والمخزون، وتفعيل خيار التخصيص وإدارة الطلبات.',
     permissions: {
       categoriesMode: 'all',
       allowedCategories: [],
@@ -113,7 +113,7 @@ export const ROLE_PRESETS = {
   },
   editor: {
     label: 'مدير محتوى ومخزون (Catalog & Stock)',
-    description: 'تعديل المنتجات الحالية، ضبط حالة التوفر (هل الصنف موجود أم لا)، وتعديل الأسعار وإمكانية التطريز.',
+    description: 'تعديل موديلات الأحذية الحالية، ضبط حالة التوفر (هل الصنف موجود أم لا)، وتعديل الأسعار وإمكانية التخصيص.',
     permissions: {
       categoriesMode: 'all',
       allowedCategories: [],

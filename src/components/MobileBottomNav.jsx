@@ -14,7 +14,7 @@ export default function MobileBottomNav({
   return (
     <nav 
       aria-label="قائمة التنقل الرئيسية"
-      className="storefront-mobilenav md:hidden fixed bottom-0 inset-x-0 z-50 w-full py-2 px-3 bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] text-white backdrop-blur-md border-t border-pink-300/50 shadow-[0_-4px_25px_rgba(223,126,147,0.35)] transition-all duration-300"
+      className="storefront-mobilenav md:hidden fixed bottom-0 inset-x-0 z-50 w-full py-2 px-3 bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#B45309] text-white backdrop-blur-md border-t border-amber-300/50 shadow-[0_-4px_25px_rgba(180,83,9,0.35)] transition-all duration-300"
     >
       <div className="max-w-4xl mx-auto flex items-center justify-around">
         
@@ -24,13 +24,13 @@ export default function MobileBottomNav({
           onClick={onNavigateHome}
           className={`flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-2xl transition-all duration-200 group ${
             activeTab === 'home' 
-              ? 'bg-white text-[#DF7E93] font-black scale-105 shadow-sm' 
+              ? 'bg-white text-[#B45309] font-black scale-105 shadow-sm' 
               : 'text-white hover:text-white hover:bg-white/20'
           }`}
           title="الرئيسية"
           aria-label="الرئيسية"
         >
-          <Home className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'home' ? 'text-[#DF7E93]' : 'text-white'}`} />
+          <Home className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'home' ? 'text-[#B45309]' : 'text-white'}`} />
           <span className="text-[11px] font-bold">الرئيسية</span>
         </button>
 
@@ -40,13 +40,13 @@ export default function MobileBottomNav({
           onClick={onOpenCategories}
           className={`flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-2xl transition-all duration-200 group ${
             activeTab === 'categories' 
-              ? 'bg-white text-[#DF7E93] font-black scale-105 shadow-sm' 
+              ? 'bg-white text-[#B45309] font-black scale-105 shadow-sm' 
               : 'text-white hover:text-white hover:bg-white/20'
           }`}
           title="الأقسام"
           aria-label="الأقسام"
         >
-          <Grid className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'categories' ? 'text-[#DF7E93]' : 'text-white'}`} />
+          <Grid className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'categories' ? 'text-[#B45309]' : 'text-white'}`} />
           <span className="text-[11px] font-bold">الأقسام</span>
         </button>
 
@@ -56,17 +56,17 @@ export default function MobileBottomNav({
           onClick={onOpenCart}
           className={`relative flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-2xl transition-all duration-200 group ${
             activeTab === 'cart' 
-              ? 'bg-white text-[#DF7E93] font-black scale-105 shadow-sm' 
+              ? 'bg-white text-[#B45309] font-black scale-105 shadow-sm' 
               : 'text-white hover:text-white hover:bg-white/20'
           }`}
           title="السلة"
           aria-label="السلة"
         >
           <div className="relative">
-            <ShoppingBag className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'cart' ? 'text-[#DF7E93]' : 'text-white'}`} />
+            <ShoppingBag className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'cart' ? 'text-[#B45309]' : 'text-white'}`} />
             {cartCount > 0 && (
               <span className={`absolute -top-1.5 -right-2 text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-black shadow-xs ${
-                activeTab === 'cart' ? 'bg-[#DF7E93] text-white' : 'bg-white text-[#DF7E93]'
+                activeTab === 'cart' ? 'bg-[#B45309] text-white' : 'bg-white text-[#B45309]'
               }`}>
                 {cartCount}
               </span>
@@ -81,7 +81,7 @@ export default function MobileBottomNav({
           onClick={onOpenWishlist}
           className={`relative flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-2xl transition-all duration-200 group ${
             activeTab === 'wishlist' 
-              ? 'bg-white text-[#DF7E93] font-black scale-105 shadow-sm' 
+              ? 'bg-white text-[#B45309] font-black scale-105 shadow-sm' 
               : 'text-white hover:text-white hover:bg-white/20'
           }`}
           title="المفضلة"
@@ -90,14 +90,14 @@ export default function MobileBottomNav({
           <div className="relative">
             <Heart className={`w-5 h-5 transition-transform group-hover:scale-110 ${
               activeTab === 'wishlist' 
-                ? 'fill-[#DF7E93] text-[#DF7E93]' 
+                ? 'fill-[#B45309] text-[#B45309]' 
                 : wishlistCount > 0 
                   ? 'fill-white text-white' 
                   : 'text-white'
             }`} />
             {wishlistCount > 0 && (
               <span className={`absolute -top-1.5 -right-2 text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-black shadow-xs ${
-                activeTab === 'wishlist' ? 'bg-[#DF7E93] text-white' : 'bg-white text-[#DF7E93]'
+                activeTab === 'wishlist' ? 'bg-[#B45309] text-white' : 'bg-white text-[#B45309]'
               }`}>
                 {wishlistCount}
               </span>
@@ -112,13 +112,13 @@ export default function MobileBottomNav({
           onClick={onOpenHelp}
           className={`flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-2xl transition-all duration-200 group ${
             activeTab === 'help' 
-              ? 'bg-white text-[#DF7E93] font-black scale-105 shadow-sm' 
+              ? 'bg-white text-[#B45309] font-black scale-105 shadow-sm' 
               : 'text-white hover:text-white hover:bg-white/20'
           }`}
           title="مركز المساعدة"
           aria-label="مركز المساعدة"
         >
-          <MessageCircle className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'help' ? 'text-[#DF7E93]' : 'text-white'}`} />
+          <MessageCircle className={`w-5 h-5 transition-transform group-hover:scale-110 ${activeTab === 'help' ? 'text-[#B45309]' : 'text-white'}`} />
           <span className="text-[11px] font-bold">مساعدة</span>
         </button>
 

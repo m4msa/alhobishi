@@ -6,24 +6,24 @@ export default function HelpView({ onReturnHome }) {
 
   const faqs = [
     {
-      q: 'كيف يمكنني تخصيص وتطريز اسم المولود على الأطقم؟',
-      a: 'عند اختيارك لأي منتج من منتجات تفصيل حسب الطلب أو أطقم الاستقبال، ستجدين حقلاً مخصصاً لكتابة اسم المولود واختيار لون خيوط التطريز مجاناً قبل الإضافة للسلة.'
+      q: 'كيف أختار المقاس المناسب عند طلب الأحذية؟',
+      a: 'تتوفر كافة منتجاتنا بالمقاسات الأوروبية القياسية (36-41 للنسائي و40-45 للرجالي و20-34 للأطفال)، مع توضيح تفاصيل القالب في صفحة كل حذاء لمساعدتك على اختيار المقاس الأدق.'
     },
     {
       q: 'كم يستغرق تجهيز وتوصيل الطلب؟',
-      a: 'يستغرق تجهيز وتطريز الطلبات الخاصة من 24 إلى 48 ساعة بعناية فائقة، ويتم التوصيل لكافة مدن المملكة خلال 2 إلى 4 أيام عمل.'
+      a: 'يتم تجهيز طلبات الأحذية وشحنها خلال 24 ساعة من تأكيد الطلب، ويصل التوصيل السريع لكافة المدن والمناطق خلال 1 إلى 4 أيام عمل.'
     },
     {
       q: 'ما هي طرق الدفع المتاحة في المتجر؟',
-      a: 'نوفر جميع وسائل الدفع الآمنة تشمل: مدى (Mada)، أبل باي (Apple Pay)، فيزا وماستركارد، بالإضافة إلى خيار الدفع عند الاستلام.'
+      a: 'نوفر الدفع عند الاستلام عند توصيل طلبك في إب وجميع المحافظات، بالإضافة إلى الدفع عبر محفظة جيب، محفظة جوالي، الكريمي جوال، إم فلوس، كاش، موبايل موني، بيس، ون كاش، وفلوسك وجميع المحافظ اليمنية مع إدخال الرقم المرجعي للعملية.'
     },
     {
-      q: 'هل يتوفر شحن مجاني؟',
-      a: 'نعم! نوفر شحناً مجانياً وسريعاً لكافة الطلبات التي تتجاوز قيمتها 299 ر.س داخل المملكة.'
+      q: 'هل تتوفر خدمة التغليف الفاخر وكرت الإهداء؟',
+      a: 'نعم! نوفر خيار التغليف الفاخر والنقش أو كرت الإهداء مجاناً على التشكيلات الفاخرة المختارة لإهدائها بأجمل صورة.'
     },
     {
-      q: 'ما هي سياسة الاستبدال والاسترجاع؟',
-      a: 'نضمن لك استرجاع أو استبدال فوري خلال 7 أيام من استلام الطلب في حال وجود أي عيب مصنعي أو اختلاف عن المواصفات المطلوبة.'
+      q: 'ما هي سياسة الاستبدال والاسترجاع للمقاسات؟',
+      a: 'نضمن لك استبدال المقاس أو استرجاع الطلب بكل سهولة خلال 7 أيام من تاريخ الاستلام، بشرط بقاء الحذاء بحالته الأصلية وفي علبته.'
     }
   ];
 
@@ -34,7 +34,7 @@ export default function HelpView({ onReturnHome }) {
         
         {/* WhatsApp Card */}
         <a
-          href="https://wa.me/967775302137?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D9%84%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%AD%D9%88%D9%84%20%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA%20%D8%A7%D9%84%D9%85%D9%84%D8%A7%D9%83%20%D8%A7%D9%84%D8%B5%D8%BA%D9%8A%D8%B1"
+          href={`https://wa.me/967777711082?text=${encodeURIComponent('مرحباً، لدي استفسار حول منتجات متجر الحبيشي لماركات الأحذية')}`}
           target="_blank"
           rel="noopener noreferrer"
           className="bg-white p-5 rounded-3xl border border-emerald-100 shadow-xs hover:shadow-md transition-all group flex items-center gap-4"
@@ -45,29 +45,29 @@ export default function HelpView({ onReturnHome }) {
           <div className="space-y-0.5">
             <h4 className="font-black text-slate-800 text-sm">محادثة واتساب مباشرة</h4>
             <p className="text-[11px] text-slate-400">رد فوري خلال دقائق معدودة</p>
-            <span className="text-xs font-bold text-emerald-600 inline-block pt-1">ابدأي المحادثة الآن</span>
+            <span className="text-xs font-bold text-emerald-600 inline-block pt-1">ابدأ المحادثة الآن</span>
           </div>
         </a>
 
         {/* Phone Support */}
         <a
-          href="tel:+967775302137"
-          className="bg-white p-5 rounded-3xl border border-pink-100 shadow-xs hover:shadow-md transition-all group flex items-center gap-4"
+          href="tel:+967777711082"
+          className="bg-white p-5 rounded-3xl border border-amber-100 shadow-xs hover:shadow-md transition-all group flex items-center gap-4"
         >
-          <div className="w-12 h-12 rounded-2xl bg-pink-50 text-[#DF7E93] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-[#B45309] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Phone className="w-6 h-6" />
           </div>
           <div className="space-y-0.5">
             <h4 className="font-black text-slate-800 text-sm">الاتصال المباشر</h4>
-            <p className="text-[11px] text-slate-400 font-mono" dir="ltr">+967 775 302 137</p>
-            <span className="text-xs font-bold text-[#DF7E93] inline-block pt-1">اتصلي بنا</span>
+            <p className="text-[11px] text-slate-400 font-mono" dir="ltr">+967 777 711 082</p>
+            <span className="text-xs font-bold text-[#B45309] inline-block pt-1">اتصل بنا</span>
           </div>
         </a>
 
         {/* Working Hours */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-slate-50 text-slate-700 flex items-center justify-center shrink-0">
-            <Clock className="w-6 h-6 text-[#DF7E93]" />
+            <Clock className="w-6 h-6 text-[#B45309]" />
           </div>
           <div className="space-y-0.5">
             <h4 className="font-black text-slate-800 text-sm">ساعات العمل</h4>
@@ -80,25 +80,25 @@ export default function HelpView({ onReturnHome }) {
 
       {/* Trust Pillars */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
-        <h3 className="font-black text-slate-900 text-base border-b border-pink-100 pb-3">
-          مميزات التسوق مع الملاك الصغير
+        <h3 className="font-black text-slate-900 text-base border-b border-amber-100 pb-3">
+          مميزات التسوق مع الحبيشي لماركات الأحذية
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-pink-50 text-[#DF7E93] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#B45309] flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="space-y-1">
               <h4 className="font-bold text-slate-800 text-xs sm:text-sm">تفصيل ملكي مجاني</h4>
               <p className="text-[11px] text-slate-400 leading-relaxed">
-                تطريز اسم طفلك بأرقى الخيوط الملكية لتبقى ذكرى استقبال لا تُنسى
+                تغليف وإهداء فاخر مع إمكانية النقش أو كرت الإهداء بأرقى التفاصيل
               </p>
             </div>
           </div>
 
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-pink-50 text-[#DF7E93] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#B45309] flex items-center justify-center shrink-0">
               <Truck className="w-5 h-5" />
             </div>
             <div className="space-y-1">
@@ -110,13 +110,13 @@ export default function HelpView({ onReturnHome }) {
           </div>
 
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-pink-50 text-[#DF7E93] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#B45309] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="space-y-1">
               <h4 className="font-bold text-slate-800 text-xs sm:text-sm">ضمان الجودة الذهبي</h4>
               <p className="text-[11px] text-slate-400 leading-relaxed">
-                قطن عضوي نقي 100% لطيف على بشرة الأطفال وحديثي الولادة
+                جلود طبيعية وخامات أصلية مختارة بعناية من أرقى الماركات العالمية
               </p>
             </div>
           </div>
@@ -125,7 +125,7 @@ export default function HelpView({ onReturnHome }) {
 
       {/* Frequently Asked Questions */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
-        <h3 className="font-black text-slate-900 text-base border-b border-pink-100 pb-3">
+        <h3 className="font-black text-slate-900 text-base border-b border-amber-100 pb-3">
           الأسئلة الأكثر شيوعاً
         </h3>
 
@@ -139,11 +139,11 @@ export default function HelpView({ onReturnHome }) {
               >
                 <button
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="w-full p-4 text-right flex items-center justify-between gap-3 hover:bg-pink-50/50 transition-colors font-bold text-xs sm:text-sm text-slate-800"
+                  className="w-full p-4 text-right flex items-center justify-between gap-3 hover:bg-amber-50/50 transition-colors font-bold text-xs sm:text-sm text-slate-800"
                 >
                   <span>{faq.q}</span>
                   {isOpen ? (
-                    <ChevronUp className="w-4 h-4 text-[#DF7E93] shrink-0" />
+                    <ChevronUp className="w-4 h-4 text-[#B45309] shrink-0" />
                   ) : (
                     <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                   )}

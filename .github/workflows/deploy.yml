@@ -1,4 +1,4 @@
-name: Deploy Little Angel Store to GitHub Pages
+name: Deploy Al-Hobishi Store to GitHub Pages
 
 on:
   push:

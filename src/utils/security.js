@@ -1,6 +1,6 @@
 /**
  * Security and Sanitization Utilities
- * Little Angel Store (الملاك الصغير)
+ * Al-Hubaishi Shoes Brands (الحبيشي لماركات الأحذية)
  * Clean Code & Security Hardening
  */
 

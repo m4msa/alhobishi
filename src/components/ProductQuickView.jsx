@@ -73,7 +73,7 @@ function ProductQuickView({
     const normalized = normalizeProductColors(product.availableColors);
     return normalized.length > 0 
       ? normalized 
-      : normalizeProductColors(['وردي هادئ', 'أزرق سماوي', 'أبيض قطني', 'بيج كريمي']);
+      : normalizeProductColors(['أسود ملكي', 'بني جملي', 'أبيض ناصع', 'ذهبي ملكي']);
   }, [product.availableColors]);
 
   // 4. Form states
@@ -275,6 +275,7 @@ function ProductQuickView({
                       <video
                         ref={videoRef}
                         src={currentMedia.url}
+                        poster={product.image}
                         autoPlay
                         loop
                         muted={isMuted}
@@ -289,7 +290,7 @@ function ProductQuickView({
                           onClick={toggleVideoPlayback}
                           className="bg-slate-900/85 backdrop-blur-md text-white p-2 rounded-xl hover:bg-slate-900 transition-all shadow-md flex items-center gap-1.5 text-xs font-bold cursor-pointer"
                         >
-                          {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current text-pink-400" />}
+                          {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current text-amber-400" />}
                           <span>{isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}</span>
                         </button>
 
@@ -324,7 +325,7 @@ function ProductQuickView({
                   {currentMedia.type === 'image' && (
                     <div className="absolute top-3 right-3 flex items-center gap-1 z-10 pointer-events-none">
                       <span className="bg-white/90 backdrop-blur-md text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs flex items-center gap-1 border border-slate-200">
-                        <ZoomIn className="w-3.5 h-3.5 text-[#DF7E93]" />
+                        <ZoomIn className="w-3.5 h-3.5 text-[#B45309]" />
                         <span>تكبير التفاصيل</span>
                       </span>
                     </div>
@@ -351,7 +352,7 @@ function ProductQuickView({
                           key={idx} 
                           className={`h-1.5 rounded-full transition-all ${
                             activeMediaIndex === idx 
-                              ? 'w-6 bg-[#DF7E93] shadow-xs' 
+                              ? 'w-6 bg-[#B45309] shadow-xs' 
                               : 'w-1.5 bg-slate-300'
                           }`}
                         />
@@ -371,7 +372,7 @@ function ProductQuickView({
                         onClick={() => handleSelectMedia(idx)}
                         className={`relative w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all bg-white p-1 flex items-center justify-center cursor-pointer ${
                           activeMediaIndex === idx 
-                            ? 'border-[#DF7E93] scale-105 shadow-md ring-2 ring-pink-100' 
+                            ? 'border-[#B45309] scale-105 shadow-md ring-2 ring-amber-100' 
                             : 'border-slate-200 opacity-70 hover:opacity-100'
                         }`}
                       >
@@ -403,12 +404,12 @@ function ProductQuickView({
                   </h3>
 
                   <div className="flex items-baseline gap-2.5 pt-0.5">
-                    <span className="text-2xl sm:text-3xl font-black text-[#DF7E93]">
-                      {product.price} <span className="text-sm font-bold text-slate-700">ر.س</span>
+                    <span className="text-2xl sm:text-3xl font-black text-[#B45309]">
+                      {product.price} <span className="text-sm font-bold text-slate-700">ر.ي</span>
                     </span>
                     {product.originalPrice && (
                       <span className="price-old text-sm text-slate-400 line-through">
-                        {product.originalPrice} ر.س
+                        {product.originalPrice} ر.ي
                       </span>
                     )}
                     <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -534,8 +535,8 @@ function ProductQuickView({
                                 onClick={() => handleSelectColorOption(c)}
                                 className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                                   isSelected
-                                    ? 'pinner-opt-selected bg-[#DF7E93] text-white border-[#DF7E93] shadow-xs scale-105'
-                                    : 'bg-white text-slate-700 border-slate-200 hover:border-pink-300'
+                                    ? 'pinner-opt-selected bg-[#B45309] text-white border-[#B45309] shadow-xs scale-105'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300'
                                 }`}
                               >
                                 {c.name}
@@ -555,7 +556,7 @@ function ProductQuickView({
                                   style={{ backgroundColor: c.hex || undefined }}
                                   className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center ${!c.hex ? c.bg : ''} ${
                                     isSelected
-                                      ? 'border-[#DF7E93] ring-2 ring-pink-200 scale-110 shadow-xs'
+                                      ? 'border-[#B45309] ring-2 ring-amber-200 scale-110 shadow-xs'
                                       : 'border-slate-200 group-hover:scale-105'
                                   }`}
                                 >
@@ -563,7 +564,7 @@ function ProductQuickView({
                                     <Check className={`w-3 h-3 ${c.hex === '#F8FAFC' || c.hex === '#FFFFFF' || c.name.includes('أبيض') ? 'text-slate-800' : 'text-white'}`} />
                                   )}
                                 </div>
-                                <span className={`text-[9px] font-bold max-w-[50px] truncate ${isSelected ? 'text-[#DF7E93]' : 'text-slate-600'}`}>
+                                <span className={`text-[9px] font-bold max-w-[50px] truncate ${isSelected ? 'text-[#B45309]' : 'text-slate-600'}`}>
                                   {c.name}
                                 </span>
                               </button>
@@ -576,8 +577,8 @@ function ProductQuickView({
                               onClick={() => handleSelectColorOption(c)}
                               className={`flex flex-col items-center gap-0.5 p-1 rounded-xl border-2 transition-all cursor-pointer bg-white ${
                                 isSelected
-                                  ? 'border-[#DF7E93] ring-2 ring-pink-200 scale-105 shadow-xs'
-                                  : 'border-slate-200 hover:border-pink-300'
+                                  ? 'border-[#B45309] ring-2 ring-amber-200 scale-105 shadow-xs'
+                                  : 'border-slate-200 hover:border-amber-300'
                               }`}
                               title={c.name}
                             >
@@ -589,7 +590,7 @@ function ProductQuickView({
                                   className="w-full h-full object-cover"
                                 />
                               </div>
-                              <span className={`text-[9px] font-bold px-0.5 max-w-[50px] truncate ${isSelected ? 'text-[#DF7E93]' : 'text-slate-600'}`}>
+                              <span className={`text-[9px] font-bold px-0.5 max-w-[50px] truncate ${isSelected ? 'text-[#B45309]' : 'text-slate-600'}`}>
                                 {c.name}
                               </span>
                             </button>
@@ -634,7 +635,7 @@ function ProductQuickView({
                         ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
                         : added
                           ? 'pinner-added-btn bg-emerald-600 text-white shadow-emerald-200 cursor-pointer'
-                          : 'pinner-add-cart-btn bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200 cursor-pointer'
+                          : 'pinner-add-cart-btn bg-[#B45309] hover:bg-[#92400E] text-white shadow-amber-200 cursor-pointer'
                     }`}
                   >
                     {product.inStock === false ? (
@@ -647,7 +648,7 @@ function ProductQuickView({
                     ) : (
                       <>
                         <ShoppingBag className="w-4 h-4 stroke-[2]" />
-                        <span>إضافة للسلة ({product.price * quantity} ر.س)</span>
+                        <span>إضافة للسلة ({product.price * quantity} ر.ي)</span>
                       </>
                     )}
                   </button>
@@ -657,12 +658,12 @@ function ProductQuickView({
                 {/* Trust Badges Bar */}
                 <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-[10px] text-slate-500 text-center">
                   <div className="flex flex-col items-center gap-1">
-                    <Truck className="w-4 h-4 text-[#DF7E93]" />
+                    <Truck className="w-4 h-4 text-[#B45309]" />
                     <span>توصيل سريع 48 ساعة</span>
                   </div>
                   <div className="flex flex-col items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>قطن تركي أصلي 100%</span>
+                    <span>خامات وجلود أصلية 100%</span>
                   </div>
                   <div className="flex flex-col items-center gap-1">
                     <RefreshCw className="w-4 h-4 text-sky-600" />

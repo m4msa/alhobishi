@@ -1,21 +1,18 @@
 /**
- * Little Angel Store - Catalog & Product Utility Functions
+ * Al-Hubaishi Shoes Brands - Catalog & Product Utility Functions
  * Centralized helpers for media building, category filtering, discount calculations,
  * color resolution, and robust fallbacks.
  */
 
-// Premium pastel fallback image for missing or failed product/category images
+// Luxury royal-gold fallback image for missing or failed product/category images
 export const FALLBACK_IMAGE = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" fill="none">
-  <rect width="600" height="600" fill="#FFF5F7"/>
-  <circle cx="300" cy="270" r="110" fill="#FCE7EC"/>
-  <path d="M300 210C315 210 327 222 327 237C327 252 315 264 300 264C285 264 273 252 273 237C273 222 285 210 300 210Z" fill="#DF7E93"/>
-  <path d="M250 330C250 302 272 280 300 280C328 280 350 302 350 330H250Z" fill="#DF7E93"/>
-  <circle cx="270" cy="235" r="3" fill="#FFFFFF"/>
-  <circle cx="330" cy="235" r="3" fill="#FFFFFF"/>
-  <path d="M240 370H360" stroke="#DF7E93" stroke-width="4" stroke-linecap="round"/>
-  <text x="300" y="430" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" fill="#DF7E93" text-anchor="middle">الملاك الصغير</text>
-  <text x="300" y="460" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#94A3B8" text-anchor="middle">الصورة غير متوفرة</text>
+  <rect width="600" height="600" fill="#FFFBEB"/>
+  <circle cx="300" cy="260" r="110" fill="#FEF3C7"/>
+  <path d="M225 305C245 270 280 250 320 265L375 290C388 296 392 315 380 322H220C215 322 218 312 225 305Z" fill="#B45309"/>
+  <path d="M220 330H380" stroke="#D97706" stroke-width="5" stroke-linecap="round"/>
+  <text x="300" y="420" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" fill="#B45309" text-anchor="middle">الحبيشي لماركات الأحذية</text>
+  <text x="300" y="452" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#94A3B8" text-anchor="middle">الصورة غير متوفرة</text>
 </svg>
 `.trim());
 
@@ -112,32 +109,40 @@ export function getTitleClampingStyle(name = '') {
 }
 
 /**
- * Standard color mapping for baby store themes.
+ * Standard color mapping for footwear store themes.
  */
 export const COLOR_CLASS_MAP = {
-  'وردي هادئ': 'bg-pink-300',
-  'أزرق سماوي': 'bg-sky-300',
-  'أبيض قطني': 'bg-slate-100',
+  'أسود ملكي': 'bg-slate-900',
+  'بني شوكولاتة': 'bg-amber-950',
+  'بني جملي': 'bg-amber-700',
+  'عسلي': 'bg-amber-600',
+  'صحراوي': 'bg-amber-300',
+  'ذهبي ملكي': 'bg-amber-500',
+  'ذهبي شامبين': 'bg-yellow-400',
+  'أبيض ناصع': 'bg-slate-100',
   'بيج كريمي': 'bg-amber-100',
-  'رمادي فاتح': 'bg-slate-300',
-  'رمادي ناعم': 'bg-slate-300',
-  'أصفر ليموني': 'bg-amber-200',
-  'مشمشي هادئ': 'bg-orange-200',
-  'أخضر نعناعي': 'bg-emerald-200',
+  'رمادي ناعم': 'bg-slate-400',
   'كحلي فاخر': 'bg-blue-900',
-  'بني كراميل': 'bg-amber-700',
-  'خشب طبيعي ناعم': 'bg-amber-200'
+  'عنابي فاخر': 'bg-rose-900',
+  'أحمر رياضي': 'bg-red-600',
+  'زيتوني': 'bg-lime-700',
+  'أزرق سماوي': 'bg-sky-400',
+  'وردي هادئ': 'bg-pink-300',
+  'بني كونياك': 'bg-amber-800',
+  'سكري كريمي': 'bg-stone-100',
+  'أخضر زمردي': 'bg-emerald-800',
+  'فضي كلاسيكي': 'bg-slate-300'
 };
 
 /**
- * Standard thread colors for custom embroidery.
+ * Standard engraving/gift ribbon colors for luxury footwear boxes.
  */
-export const THREAD_COLORS = ['ذهبي ملكي', 'فضي ناعم', 'بني كراميل', 'كحلي فاخر', 'وردي'];
+export const THREAD_COLORS = ['ذهبي ملكي', 'فضي كلاسيكي', 'أسود لامع', 'بني برونزي', 'كحلي فاخر'];
 
 /**
- * Default sizes when a product does not specify available sizes.
+ * Default shoe sizes when a product does not specify available sizes.
  */
-export const DEFAULT_SIZES = ['0-3 أشهر', '3-6 أشهر', '6-12 شهر', '1-2 سنة'];
+export const DEFAULT_SIZES = ['38', '39', '40', '41', '42', '43', '44'];
 
 /**
  * Normalizes product colors into comprehensive objects supporting:
@@ -223,30 +228,10 @@ export function filterProductsByCategory(products, categoryId, { includeOutOfSto
     if (categoryId === 'offers') {
       return Boolean(product.originalPrice && Number(product.originalPrice) > Number(product.price));
     }
-    if (categoryId === 'custom-embroidery') {
+    if (categoryId === 'luxury-gift') {
       return Boolean(
         product.hasCustomName ||
-        product.category === 'hospital-sets' ||
-        product.category === 'custom-embroidery'
-      );
-    }
-    if (categoryId === 'strollers-cribs') {
-      return Boolean(
-        product.category === 'strollers-cribs' ||
-        product.category === 'moses-baskets'
-      );
-    }
-    if (categoryId === 'play-mats') {
-      return Boolean(
-        product.category === 'play-mats' ||
-        product.category === 'swaddles'
-      );
-    }
-    if (categoryId === 'baby-clothes') {
-      return Boolean(
-        product.category === 'baby-clothes' ||
-        product.category === 'heritage-clothes' ||
-        product.category === 'mom-care'
+        product.category === 'luxury-gift'
       );
     }
     return product.category === categoryId;
@@ -258,43 +243,38 @@ export function filterProductsByCategory(products, categoryId, { includeOutOfSto
  */
 export const CORE_VISUAL_SECTIONS = [
   {
-    id: 'hospital-sets',
-    defaultName: 'أطقم الاستقبال الملكية',
-    defaultImage: 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=600&q=80',
+    id: 'mens-shoes',
+    defaultName: 'أحذية وجزمات رجالية',
+    defaultImage: '/images/shoes/real-mens-rolang-camel.jpg',
   },
   {
-    id: 'custom-embroidery',
-    defaultName: 'تفصيل حسب الطلب',
-    defaultImage: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=600&q=80',
+    id: 'womens-shoes',
+    defaultName: 'أحذية نسائية وكعب',
+    defaultImage: '/images/shoes/real-womens-jimmy-ivory-gold.jpg',
   },
   {
-    id: 'swaddles',
-    defaultName: 'مهادات المواليد',
-    defaultImage: 'https://images.unsplash.com/photo-1555252333-9f8e92e65df9?auto=format&fit=crop&w=600&q=80',
+    id: 'sneakers',
+    defaultName: 'كوتشات رياضية وكاجوال',
+    defaultImage: '/images/shoes/fb-sneakers-skechers-poster.jpg',
   },
   {
-    id: 'moses-baskets',
-    defaultName: 'سلال موسى',
-    defaultImage: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=600&q=80',
+    id: 'sandals',
+    defaultName: 'صنادل وشباشب فاخرة',
+    defaultImage: '/images/shoes/real-sandal-rdt-tan-toe.jpg',
   },
   {
-    id: 'heritage-clothes',
-    defaultName: 'الملابس التراثية (سديري وثوب)',
-    defaultImage: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=600&q=80',
+    id: 'boots',
+    defaultName: 'بواتي وجزمات المعرض',
+    defaultImage: '/images/shoes/fb-showroom-boots-sneakers.jpg',
   },
   {
-    id: 'strollers-cribs',
-    defaultName: 'سرائر وعربات الأطفال',
-    defaultImage: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=600&q=80',
+    id: 'kids-shoes',
+    defaultName: 'أحذية أطفال (ولادي وبناتي)',
+    defaultImage: '/images/shoes/fb-showroom-triple-offer.jpg',
   },
   {
-    id: 'play-mats',
-    defaultName: 'مفارش اللعب والمهادات',
-    defaultImage: 'https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=600&q=80',
-  },
-  {
-    id: 'baby-clothes',
-    defaultName: 'ملابس المواليد والأزياء',
-    defaultImage: 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=1200&q=80',
+    id: 'luxury-gift',
+    defaultName: 'طقومات وهدايا ونقش خاص',
+    defaultImage: '/images/shoes/fb-womens-black-set.jpg',
   }
 ];

@@ -5,85 +5,85 @@
 :root {
   color-scheme: light dark;
 
-  --active-page-bg: #FDF1F4;
+  --active-page-bg: #FFFBEB;
   --active-page-text: #0F172A;
 
-  /* 1. Storefront Chrome & Base */
-  --store-header-bg: #DF7E93;
-  --store-secondary: #E88E9F;
+  /* 1. Storefront Chrome & Base (Royal Gold Default) */
+  --store-header-bg: #B45309;
+  --store-secondary: #D97706;
   --store-header-text: #FFFFFF;
-  --store-announcement-bg: #C9667D;
+  --store-announcement-bg: #92400E;
   --store-announcement-text: #FFFFFF;
   --store-subheader-bg: #FFFFFF;
   --store-subheader-text: #334155;
-  --store-bg: #FDF1F4;
+  --store-bg: #FFFBEB;
   --store-card-bg: #FFFFFF;
   --store-alt-bg: #F8FAFC;
-  --store-border: #FCE7F3;
+  --store-border: #FDE68A;
   --store-text-primary: #0F172A;
   --store-text-secondary: #64748B;
-  --store-accent: #DF7E93;
-  --store-button-bg: #DF7E93;
+  --store-accent: #B45309;
+  --store-button-bg: #B45309;
   --store-button-text: #FFFFFF;
-  --store-mobilenav-bg: #DF7E93;
+  --store-mobilenav-bg: #B45309;
   --store-mobilenav-text: #FFFFFF;
-  --store-footer-bg: #FCECEF;
+  --store-footer-bg: #FEF3C7;
   --store-footer-text: #334155;
 
   /* 2. Hero & Visual Categories */
-  --hero-section-bg: #FDF1F4;
-  --hero-badge-bg: #A32E45;
+  --hero-section-bg: #FFFBEB;
+  --hero-badge-bg: #78350F;
   --hero-badge-text: #FFFFFF;
-  --hero-btn-bg: #A32E45;
+  --hero-btn-bg: #78350F;
   --hero-btn-text: #FFFFFF;
-  --hero-dot-active: #A32E45;
+  --hero-dot-active: #B45309;
   --cat-title: #0F172A;
-  --cat-underline: #DF7E93;
-  --cat-card-border: #E2E8F0;
+  --cat-underline: #B45309;
+  --cat-card-border: #FDE68A;
 
   /* 3. Stories */
-  --story-ring: #DF7E93;
-  --story-ring-2: #FDA4AF;
+  --story-ring: #B45309;
+  --story-ring-2: #D97706;
   --story-label: #334155;
   --story-modal-bg: #000000;
-  --story-badge-bg: #DF7E93;
+  --story-badge-bg: #B45309;
   --story-badge-text: #FFFFFF;
   --story-price: #FCD34D;
   --story-cart-btn-bg: #FFFFFF;
   --story-cart-btn-text: #0F172A;
-  --story-shop-btn-bg: #DF7E93;
+  --story-shop-btn-bg: #B45309;
   --story-shop-btn-text: #FFFFFF;
 
   /* 4. External Product Cards */
   --pcard-bg: #FFFFFF;
   --pcard-border: #E2E8F0;
   --pcard-title: #1E293B;
-  --pcard-price: #DF7E93;
+  --pcard-price: #B45309;
   --pcard-star: #FBBF24;
   --pcard-star-empty: #E2E8F0;
-  --pcard-fav: #F43F5E;
-  --pcard-tag-bg: #FDF2F8;
+  --pcard-fav: #B45309;
+  --pcard-tag-bg: #FEF9C3;
   --pcard-tag-text: #64748B;
-  --pcard-btn-bg: #DF7E93;
+  --pcard-btn-bg: #B45309;
   --pcard-btn-text: #FFFFFF;
   --pcard-added-bg: #059669;
 
   /* 5. Inner Product Page */
   --pinner-bg: #FFFFFF;
-  --pinner-border: #FCE7F3;
+  --pinner-border: #FDE68A;
   --pinner-title: #0F172A;
   --pinner-desc: #475569;
-  --pinner-price-box-bg: #FFF5F7;
-  --pinner-price: #DF7E93;
+  --pinner-price-box-bg: #FEF9C3;
+  --pinner-price: #B45309;
   --pinner-tax-bg: #FFFFFF;
   --pinner-tax-text: #047857;
   --pinner-star: #FBBF24;
-  --embroidery-bg: #FDF2F8;
-  --embroidery-border: #FBCFE8;
-  --embroidery-accent: #DF7E93;
+  --embroidery-bg: #FEF9C3;
+  --embroidery-border: #FDE68A;
+  --embroidery-accent: #B45309;
   --pinner-opt-bg: #0F172A;
   --pinner-opt-text: #FFFFFF;
-  --pinner-cart-bg: #DF7E93;
+  --pinner-cart-bg: #B45309;
   --pinner-cart-text: #FFFFFF;
   --pinner-added-bg: #059669;
   --pinner-buy-bg: #0B7D52;
@@ -95,29 +95,29 @@
   --pinner-trust-text: #334155;
 
   /* 6. Discounts & Coupons */
-  --disc-badge-bg: #F43F5E;
+  --disc-badge-bg: #D97706;
   --disc-badge-text: #FFFFFF;
   --disc-old-price: #94A3B8;
-  --disc-shipping-bg: #FDF2F8;
-  --disc-shipping-bar-bg: #FCE7F3;
-  --disc-shipping-fill: #DF7E93;
-  --disc-coupon-btn-bg: #DF7E93;
+  --disc-shipping-bg: #FEF9C3;
+  --disc-shipping-bar-bg: #FDE68A;
+  --disc-shipping-fill: #B45309;
+  --disc-coupon-btn-bg: #B45309;
   --disc-coupon-btn-text: #FFFFFF;
   --disc-coupon-ok-bg: #ECFDF5;
   --disc-coupon-ok-text: #047857;
 
   /* 7. Review Cards */
-  --rev-add-btn-bg: #DF7E93;
+  --rev-add-btn-bg: #B45309;
   --rev-add-btn-text: #FFFFFF;
   --rev-card-bg: #FFFFFF;
   --rev-card-border: #E2E8F0;
-  --rev-avatar-bg: #FDF2F8;
-  --rev-avatar-text: #DF7E93;
+  --rev-avatar-bg: #FEF9C3;
+  --rev-avatar-text: #B45309;
   --rev-star: #FBBF24;
   --rev-author: #0F172A;
   --rev-text: #334155;
   --rev-date: #64748B;
-  --rev-link: #8F2338;
+  --rev-link: #78350F;
   --rev-modal-bg: #FFFFFF;
   --rev-modal-text: #1E293B;
 
@@ -127,21 +127,21 @@
   --store-sidebar-footer-bg: #F8FAFC;
   --cart-bg: #FFFFFF;
   --cart-text: #0F172A;
-  --cart-accent: #DF7E93;
-  --checkout-btn-bg: #DF7E93;
+  --cart-accent: #B45309;
+  --checkout-btn-bg: #B45309;
   --checkout-btn-text: #FFFFFF;
   --checkout-wa-bg: #059669;
   --checkout-wa-text: #FFFFFF;
 
   /* 9. Auth / Login */
-  --auth-page-bg: #FDF1F4;
+  --auth-page-bg: #FFFBEB;
   --auth-card-bg: #FFFFFF;
   --auth-input-bg: #F8FAFC;
   --auth-text: #0F172A;
   --auth-subtext: #64748B;
-  --auth-button-bg: #DF7E93;
+  --auth-button-bg: #B45309;
   --auth-button-text: #FFFFFF;
-  --auth-link: #DF7E93;
+  --auth-link: #B45309;
 
   /* 10. Admin Panel */
   --admin-bg: #F8FAFC;
@@ -150,7 +150,7 @@
   --admin-border: #E2E8F0;
   --admin-text: #0F172A;
   --admin-subtext: #64748B;
-  --admin-accent: #DF7E93;
+  --admin-accent: #B45309;
   --admin-accent-text: #FFFFFF;
   --admin-modal-header-bg: #0F172A;
   --admin-success-bg: #059669;
@@ -164,8 +164,8 @@
 
   html, body, #root {
     @apply font-cairo antialiased;
-    background: var(--active-page-bg, #FDF1F4) !important;
-    background-color: var(--active-page-bg, #FDF1F4) !important;
+    background: var(--active-page-bg, #FFFBEB) !important;
+    background-color: var(--active-page-bg, #FFFBEB) !important;
     color: var(--active-page-text, #0F172A) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
@@ -183,8 +183,8 @@
     color-scheme: light dark !important;
   }
   html, body, #root {
-    background: var(--active-page-bg, #FDF1F4) !important;
-    background-color: var(--active-page-bg, #FDF1F4) !important;
+    background: var(--active-page-bg, #FFFBEB) !important;
+    background-color: var(--active-page-bg, #FFFBEB) !important;
     color: var(--active-page-text, #0F172A) !important;
   }
 }
@@ -348,7 +348,7 @@
 }
 
 /* Base Surface & Typography Mappings within core scopes */
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#FDF1F4\], .bg-\[\#FCECEF\], .bg-\[\#FCECEF\]\/90):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#FDF1F4\], .bg-\[\#FCECEF\], .bg-\[\#FCECEF\]\/90, .bg-\[\#FFFBEB\], .bg-\[\#FEF3C7\], .bg-\[\#FEF3C7\]\/90):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
   background-color: var(--s-bg) !important;
   background-image: none !important;
 }
@@ -361,11 +361,11 @@
   background-color: var(--s-alt) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-pink-50, .bg-pink-50\/40, .bg-pink-50\/60, .bg-pink-50\/70, .bg-pink-50\/80, .bg-pink-100, .bg-pink-100\/70, .bg-pink-100\/80, .bg-brand-50, .bg-brand-50\/50, .bg-brand-50\/70, .bg-brand-100):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-pink-50, .bg-pink-50\/40, .bg-pink-50\/60, .bg-pink-50\/70, .bg-pink-50\/80, .bg-pink-100, .bg-pink-100\/70, .bg-pink-100\/80, .bg-amber-50, .bg-amber-50\/40, .bg-amber-50\/60, .bg-amber-50\/70, .bg-amber-50\/80, .bg-amber-100, .bg-amber-100\/70, .bg-amber-100\/80, .bg-brand-50, .bg-brand-50\/50, .bg-brand-50\/70, .bg-brand-100):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
   background-color: color-mix(in srgb, var(--s-accent) 12%, var(--s-card)) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#DF7E93\], .bg-brand-500, .bg-brand-600, .bg-brand-700, .from-\[\#DF7E93\]):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header):not(.storefront-mobilenav):not([style*="background"]) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#DF7E93\], .bg-\[\#B45309\], .bg-\[\#D97706\], .bg-brand-500, .bg-brand-600, .bg-brand-700, .from-\[\#DF7E93\], .from-\[\#B45309\]):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header):not(.storefront-mobilenav):not([style*="background"]) {
   background-color: var(--s-btn) !important;
   background-image: none !important;
   color: var(--s-btn-text) !important;
@@ -377,31 +377,31 @@
   color: var(--s-btn-text) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#DF7E93\], .bg-brand-500, .bg-brand-600, .bg-brand-700, .from-\[\#DF7E93\]):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header):not(.storefront-mobilenav):hover {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#DF7E93\], .bg-\[\#B45309\], .bg-\[\#D97706\], .bg-brand-500, .bg-brand-600, .bg-brand-700, .from-\[\#DF7E93\], .from-\[\#B45309\]):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header):not(.storefront-mobilenav):hover {
   filter: brightness(0.94);
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.storefront-stories-modal *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *):not(.bg-brand-500 *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.storefront-stories-modal *):not(.bg-\[\#DF7E93\] *):not(.bg-\[\#B45309\] *):not(.bg-brand-600 *):not(.bg-brand-500 *) {
   color: var(--s-text) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-600, .text-slate-500, .text-slate-400):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.storefront-stories-modal *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-600, .text-slate-500, .text-slate-400):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.storefront-stories-modal *):not(.bg-\[\#DF7E93\] *):not(.bg-\[\#B45309\] *):not(.bg-brand-600 *) {
   color: var(--s-subtext) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-\[\#DF7E93\], .text-\[\#8F2338\], .text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-pink-600, .text-pink-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-mobilenav *):not(.badge-discount):not(.badge-discount-inline) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-\[\#DF7E93\], .text-\[\#8F2338\], .text-\[\#B45309\], .text-\[\#78350F\], .text-\[\#D97706\], .text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-pink-600, .text-pink-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-mobilenav *):not(.badge-discount):not(.badge-discount-inline) {
   color: var(--s-accent) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) .fill-\[\#DF7E93\]:not(.theme-exempt):not(.theme-exempt *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.fill-\[\#DF7E93\], .fill-\[\#B45309\]):not(.theme-exempt):not(.theme-exempt *) {
   fill: var(--s-accent) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.border-pink-100, .border-pink-200, .border-pink-200\/60, .border-pink-200\/70, .border-pink-200\/80, .border-pink-200\/90, .border-pink-100\/80, .border-pink-100\/90, .border-slate-100, .border-slate-200, .border-slate-200\/80, .border-slate-200\/90):not(.theme-exempt):not(.theme-exempt *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.border-pink-100, .border-pink-200, .border-pink-200\/60, .border-pink-200\/70, .border-pink-200\/80, .border-pink-200\/90, .border-pink-100\/80, .border-pink-100\/90, .border-amber-100, .border-amber-200, .border-amber-200\/60, .border-amber-200\/70, .border-amber-200\/80, .border-amber-200\/90, .border-amber-100\/80, .border-amber-100\/90, .border-brand-100, .border-brand-200, .border-slate-100, .border-slate-200, .border-slate-200\/80, .border-slate-200\/90):not(.theme-exempt):not(.theme-exempt *) {
   border-color: var(--s-border) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.border-\[\#DF7E93\], .border-brand-300, .border-brand-500, .focus\:border-\[\#DF7E93\]:focus, .focus\:border-brand-500:focus):not(.theme-exempt):not(.theme-exempt *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.border-\[\#DF7E93\], .border-\[\#B45309\], .border-brand-300, .border-brand-500, .focus\:border-\[\#DF7E93\]:focus, .focus\:border-\[\#B45309\]:focus, .focus\:border-brand-500:focus):not(.theme-exempt):not(.theme-exempt *) {
   border-color: var(--s-accent) !important;
 }
 
@@ -559,15 +559,15 @@
   background-color: var(--embroidery-bg) !important;
   border-color: var(--embroidery-border) !important;
 }
-.storefront-themed .storefront-embroidery-box :is(button.bg-\[\#DF7E93\], button.border-\[\#DF7E93\]) {
+.storefront-themed .storefront-embroidery-box :is(button.bg-\[\#DF7E93\], button.border-\[\#DF7E93\], button.bg-\[\#B45309\], button.border-\[\#B45309\]) {
   background-color: var(--embroidery-accent) !important;
   border-color: var(--embroidery-accent) !important;
   color: #FFFFFF !important;
 }
-.storefront-themed .storefront-embroidery-box :is(svg.text-\[\#DF7E93\], button.text-\[\#DF7E93\]) {
+.storefront-themed .storefront-embroidery-box :is(svg.text-\[\#DF7E93\], button.text-\[\#DF7E93\], svg.text-\[\#B45309\], button.text-\[\#B45309\]) {
   color: var(--embroidery-accent) !important;
 }
-.storefront-themed .storefront-embroidery-box :is(input, textarea, button.border-pink-200, button.border-pink-300) {
+.storefront-themed .storefront-embroidery-box :is(input, textarea, button.border-pink-200, button.border-pink-300, button.border-amber-200, button.border-amber-300) {
   border-color: var(--embroidery-border) !important;
 }
 .storefront-themed .storefront-product-inner .pinner-opt-selected {

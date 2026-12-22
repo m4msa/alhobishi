@@ -37,7 +37,7 @@ function CategoryVisualGrid({
         <h3 className="cat-heading text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
           الأقسام الرئيسية
         </h3>
-        <div className="cat-underline w-16 h-1 bg-[#DF7E93] rounded-full mx-auto mt-2" />
+        <div className="cat-underline w-16 h-1 bg-[#B45309] rounded-full mx-auto mt-2" />
       </div>
 
       {/* Grid of Visual Category Cards */}
@@ -57,28 +57,35 @@ function CategoryVisualGrid({
                   handleCardClick(card.id);
                 }
               }}
-              title={`تصفحي كافة منتجات ${card.name}`}
+              title={`تصفح كافة منتجات ${card.name}`}
             >
-              {/* Rounded Image Container with hover zoom and error fallback */}
+              {/* Rounded Image Container with full uncropped shoe display */}
               <div 
-                className={`cat-card-frame relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-50 border transition-all duration-300 shadow-xs group-hover:shadow-md ${
+                className={`cat-card-frame relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#FFFBEB] border transition-all duration-300 shadow-xs group-hover:shadow-md ${
                   isSelected 
-                    ? 'border-[#DF7E93] ring-2 ring-pink-200 scale-[1.02]' 
-                    : 'border-slate-200/70 hover:border-pink-200'
+                    ? 'border-[#B45309] ring-2 ring-amber-200 scale-[1.02]' 
+                    : 'border-slate-200/70 hover:border-amber-200'
                 }`}
               >
                 <img
                   src={card.image}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-35 pointer-events-none select-none"
+                  loading="lazy"
+                />
+                <img
+                  src={card.image}
                   alt={card.name}
                   onError={handleImageError}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="relative z-10 w-full h-full object-contain p-1.5 sm:p-2 drop-shadow-sm group-hover:scale-105 transition-transform duration-500"
                   loading="lazy"
                 />
               </div>
 
               {/* Title Underneath the Image */}
               <span className={`cat-label text-xs sm:text-sm font-bold transition-colors text-center line-clamp-1 ${
-                isSelected ? 'text-[#DF7E93]' : 'text-slate-800 group-hover:text-[#DF7E93]'
+                isSelected ? 'text-[#B45309]' : 'text-slate-800 group-hover:text-[#B45309]'
               }`}>
                 {card.name}
               </span>

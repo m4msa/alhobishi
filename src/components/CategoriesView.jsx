@@ -53,10 +53,10 @@ function CategoriesView({
           <button
             type="button"
             onClick={onBackToCategories}
-            className="inline-flex items-center gap-2 bg-white hover:bg-pink-50 text-slate-800 hover:text-[#DF7E93] border border-pink-200/90 px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 bg-white hover:bg-amber-50 text-slate-800 hover:text-[#B45309] border border-amber-200/90 px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
             title="الرجوع لكافة الأقسام"
           >
-            <ArrowRight className="w-4 h-4 text-[#DF7E93]" />
+            <ArrowRight className="w-4 h-4 text-[#B45309]" />
             <span>الرجوع لكافة الأقسام</span>
           </button>
         </div>
@@ -82,7 +82,7 @@ function CategoriesView({
             <button
               type="button"
               onClick={onBackToCategories}
-              className="text-xs text-[#DF7E93] font-bold hover:underline cursor-pointer"
+              className="text-xs text-[#B45309] font-bold hover:underline cursor-pointer"
             >
               تصفح الأقسام الأخرى
             </button>
@@ -123,12 +123,12 @@ function CategoriesView({
 
       {/* Detailed Category List with Items Counter */}
       <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-        <div className="border-b border-pink-100 pb-3">
+        <div className="border-b border-amber-100 pb-3">
           <h3 className="font-extrabold text-base sm:text-lg text-slate-900">
             جميع التصنيفات ({visibleCategories.length} قسماً)
           </h3>
           <p className="text-xs text-slate-400">
-            اضغطي على أي قسم للانتقال المباشر وتصفح كافة منتجاته
+            اضغط على أي قسم للانتقال المباشر وتصفح كافة منتجاته
           </p>
         </div>
 
@@ -140,7 +140,7 @@ function CategoriesView({
               <div
                 key={cat.id}
                 onClick={() => onSelectCategory && onSelectCategory(cat.id)}
-                className="group p-3.5 rounded-2xl border border-slate-100 hover:border-pink-200 hover:bg-pink-50/40 transition-all cursor-pointer flex items-center justify-between"
+                className="group p-3.5 rounded-2xl border border-slate-100 hover:border-amber-200 hover:bg-amber-50/40 transition-all cursor-pointer flex items-center justify-between"
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
@@ -151,11 +151,11 @@ function CategoriesView({
                 }}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-pink-50 text-[#DF7E93] group-hover:bg-[#DF7E93] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#B45309] group-hover:bg-[#B45309] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
                     <Package className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#DF7E93] transition-colors">
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#B45309] transition-colors">
                       {cat.name}
                     </h4>
                     <span className="text-[11px] text-slate-400 font-medium">
@@ -164,7 +164,7 @@ function CategoriesView({
                   </div>
                 </div>
 
-                <ChevronLeft className="w-4 h-4 text-slate-400 group-hover:text-[#DF7E93] group-hover:-translate-x-1 transition-all" />
+                <ChevronLeft className="w-4 h-4 text-slate-400 group-hover:text-[#B45309] group-hover:-translate-x-1 transition-all" />
               </div>
             );
           })}

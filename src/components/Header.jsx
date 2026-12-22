@@ -35,7 +35,7 @@ export default function Header({
 
   return (
     <header 
-      className="storefront-header fixed top-0 inset-x-0 z-50 bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] text-white backdrop-blur-md border-b border-pink-300/50 shadow-md transition-all w-full"
+      className="storefront-header fixed top-0 inset-x-0 z-50 bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#B45309] text-white backdrop-blur-md border-b border-amber-300/50 shadow-md transition-all w-full"
     >
       <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8">
         
@@ -56,11 +56,11 @@ export default function Header({
 
             <div 
               onClick={onLogoClick || (() => setIsAdminView(false))}
-              className="flex items-center cursor-pointer select-none py-1"
-              title={`الرئيسية - ${storeSettings?.storeName || 'الملاك الصغير'}`}
+              className="hidden md:flex items-center cursor-pointer select-none py-1"
+              title={`الرئيسية - ${storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}`}
             >
-              <span className="font-black text-white text-base sm:text-2xl tracking-tight drop-shadow-sm hover:opacity-95 transition-opacity">
-                {storeSettings?.storeName || 'الملاك الصغير'}
+              <span className="font-black text-white text-lg lg:text-2xl tracking-tight drop-shadow-sm hover:opacity-95 transition-opacity">
+                {storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}
               </span>
             </div>
           </div>
@@ -69,14 +69,15 @@ export default function Header({
           <div 
             onClick={onLogoClick || (() => setIsAdminView(false))}
             className="flex items-center justify-center cursor-pointer select-none py-1 group shrink-0"
-            title={storeSettings?.storeName || 'الملاك الصغير'}
+            title={storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}
           >
             <img 
               src={storeSettings?.logoUrl || '/logo.png'} 
-              alt={storeSettings?.storeName || 'الملاك الصغير'} 
-              width="170"
-              height="80"
-              className="h-14 sm:h-18 md:h-20 w-auto max-w-[130px] sm:max-w-[170px] object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-105" 
+              alt={storeSettings?.storeName || 'الحبيشي لماركات الأحذية'} 
+              width="210"
+              height="78"
+              style={{ filter: 'drop-shadow(0 0 8px rgba(255, 251, 235, 0.45)) drop-shadow(0 1px 2px rgba(255, 255, 255, 0.35))' }}
+              className="h-14 sm:h-16 md:h-20 w-auto max-w-[155px] sm:max-w-[210px] object-contain transition-transform duration-300 group-hover:scale-105" 
             />
           </div>
 
@@ -93,7 +94,7 @@ export default function Header({
             >
               <Heart className="w-5 h-5 text-white" />
               {wishlistCount > 0 && (
-                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#DF7E93] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#B45309] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                   {wishlistCount}
                 </span>
               )}
@@ -109,7 +110,7 @@ export default function Header({
             >
               <ShoppingBag className="w-5 h-5 text-white" />
               {cartCount > 0 && (
-                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#DF7E93] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#B45309] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                   {cartCount}
                 </span>
               )}
@@ -137,7 +138,7 @@ export default function Header({
               onClick={handleToggleSearch}
               className={`p-2 sm:p-2.5 rounded-2xl border transition-all active:scale-95 flex items-center justify-center shadow-xs backdrop-blur-xs ${
                 searchOpen || searchTerm
-                  ? 'storefront-header-badge bg-white text-[#DF7E93] border-white shadow-sm'
+                  ? 'storefront-header-badge bg-white text-[#B45309] border-white shadow-sm'
                   : 'bg-white/20 hover:bg-white/30 text-white border-white/30'
               }`}
               title="البحث عن منتج"
@@ -156,13 +157,13 @@ export default function Header({
             <div className="relative w-full max-w-xl mx-auto">
               <input
                 type="text"
-                placeholder="ابحثي عن أطقم استقبال، تطريز اسم، مهادات، سرائر، أو أي هاشتاج..."
+                placeholder="ابحث عن أحذية رجالية، نسائية، كعب، كوتشات، صنادل، بواتي، بيادات..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 autoFocus
-                className="storefront-search-box w-full bg-white text-slate-800 border border-pink-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-pink-300 transition-all shadow-md text-right placeholder-pink-300"
+                className="storefront-search-box w-full bg-white text-slate-800 border border-amber-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-300 transition-all shadow-md text-right placeholder-amber-400"
               />
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-pink-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500" />
               {searchTerm && (
                 <button
                   type="button"
@@ -182,7 +183,7 @@ export default function Header({
       <div className="storefront-announcement bg-black/10 text-white text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium flex items-center justify-center gap-2 border-t border-white/15">
         <Sparkles className="w-3.5 h-3.5 text-yellow-200 shrink-0" />
         <span className="truncate">
-          {storeSettings?.announcementText || 'شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%'}
+          {storeSettings?.announcementText || 'شحن سريع لجميع المناطق | استخدم كود GOLD20 لخصم 20% على الماركات المختارة'}
         </span>
       </div>
     </header>

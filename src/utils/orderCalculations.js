@@ -4,7 +4,7 @@
  */
 
 export const FALLBACK_IMAGE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23fce7f3'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23ec4899' font-size='12' font-family='sans-serif'%3Eصورة المنتج%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23FEF3C7'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23B45309' font-size='12' font-family='sans-serif'%3Eصورة الحذاء%3C/text%3E%3C/svg%3E";
 
 /**
  * Converts Eastern Arabic numerals (٠-٩) to standard Western digits (0-9).
@@ -17,13 +17,26 @@ export function toEnglishDigits(str) {
 }
 
 /**
- * Normalizes a Saudi mobile phone number to the standard 05XXXXXXXX format.
- * Accepts formats: +9665XXXXXXXX, 009665XXXXXXXX, 9665XXXXXXXX, 5XXXXXXXX, 05XXXXXXXX.
+ * Normalizes a Yemeni or Gulf mobile phone number.
+ * Supports Yemeni formats (+9677XXXXXXXX, 009677XXXXXXXX, 07XXXXXXXX, 7XXXXXXXX)
+ * and Saudi 05XXXXXXXX formats.
  */
 export function normalizeSaudiPhone(rawPhone) {
   if (!rawPhone) return '';
   const cleaned = toEnglishDigits(rawPhone).replace(/[^\d+]/g, '');
 
+  if (cleaned.startsWith('+967')) {
+    return cleaned.slice(4).replace(/^0/, '');
+  }
+  if (cleaned.startsWith('00967')) {
+    return cleaned.slice(5).replace(/^0/, '');
+  }
+  if (cleaned.startsWith('967') && cleaned.length >= 12) {
+    return cleaned.slice(3).replace(/^0/, '');
+  }
+  if (cleaned.startsWith('07') && cleaned.length === 10) {
+    return cleaned.slice(1);
+  }
   if (cleaned.startsWith('+966')) {
     return '0' + cleaned.slice(4);
   }
@@ -40,11 +53,11 @@ export function normalizeSaudiPhone(rawPhone) {
 }
 
 /**
- * Validates whether a given phone number is a valid Saudi mobile number (10 digits starting with 05).
+ * Validates whether a given phone number is a valid Yemeni (7XXXXXXXX) or regional mobile number.
  */
 export function isValidSaudiPhone(phone) {
   const normalized = normalizeSaudiPhone(phone);
-  return /^05\d{8}$/.test(normalized);
+  return /^7\d{8}$/.test(normalized) || /^05\d{8}$/.test(normalized);
 }
 
 /**
@@ -137,7 +150,7 @@ export function formatCouponBenefitLabel(coupon) {
     return 'توصيل مجاني بالكامل';
   }
   if ((coupon.type === 'fixed' || coupon.type === 'fixed_and_free_shipping' || fixed > 0) && pct === 0) {
-    return hasFreeShip ? `خصم ${fixed} ر.س + توصيل مجاني` : `خصم ${fixed} ر.س`;
+    return hasFreeShip ? `خصم ${fixed} ر.ي + توصيل مجاني` : `خصم ${fixed} ر.ي`;
   }
   if (pct > 0) {
     return hasFreeShip ? `خصم ${pct}% + توصيل مجاني` : `خصم ${pct}%`;
@@ -146,7 +159,7 @@ export function formatCouponBenefitLabel(coupon) {
 }
 
 /**
- * Hardened order & cart calculations supporting percentage (up to 100%), fixed SAR,
+ * Hardened order & cart calculations supporting percentage (up to 100%), fixed YER,
  * free shipping coupons, max discount caps, and minimum order thresholds.
  */
 export function calculateOrderSummary({
@@ -166,12 +179,12 @@ export function calculateOrderSummary({
   const freeShippingThreshold =
     Number(storeSettings?.freeShippingThreshold) >= 0
       ? Number(storeSettings?.freeShippingThreshold)
-      : 299;
+      : 25000;
 
   const standardShippingFee =
     Number(storeSettings?.standardShippingFee ?? storeSettings?.shippingFee) >= 0
       ? Number(storeSettings?.standardShippingFee ?? storeSettings?.shippingFee)
-      : 25;
+      : 1000;
 
   // Resolve full coupon details if a coupon object or code string was supplied
   let resolvedCoupon = null;
@@ -314,7 +327,7 @@ export function validateCoupon(code, storeSettings = {}, context = {}) {
   if (typeof effectiveSubtotal === 'number' && found.minOrder > 0 && effectiveSubtotal < found.minOrder) {
     return {
       isValid: false,
-      error: `الحد الأدنى لتفعيل هذا الكوبون هو ${found.minOrder} ر.س`
+      error: `الحد الأدنى لتفعيل هذا الكوبون هو ${found.minOrder} ر.ي`
     };
   }
 
@@ -328,6 +341,29 @@ export function validateCoupon(code, storeSettings = {}, context = {}) {
     coupon: found,
     benefitLabel: formatCouponBenefitLabel(found)
   };
+}
+
+export const PAYMENT_METHODS = [
+  { id: 'cod', label: 'عند الاستلام', badge: 'عند الاستلام', requiresRef: false },
+  { id: 'jaib', label: 'جيب (عبر محفظة جيب)', badge: 'محفظة جيب', requiresRef: true },
+  { id: 'jawali', label: 'جوالي (عبر محفظة جوالي)', badge: 'محفظة جوالي', requiresRef: true },
+  { id: 'kuraimi', label: 'الكريمي جوال', badge: 'الكريمي', requiresRef: true },
+  { id: 'mfloos', label: 'إم فلوس', badge: 'إم فلوس', requiresRef: true },
+  { id: 'cash', label: 'كاش', badge: 'كاش', requiresRef: true },
+  { id: 'mobile-money', label: 'موبايل موني', badge: 'موبايل موني', requiresRef: true },
+  { id: 'pyes', label: 'بيس', badge: 'بيس', requiresRef: true },
+  { id: 'onecash', label: 'ون كاش', badge: 'ون كاش', requiresRef: true },
+  { id: 'floosak', label: 'فلوسك (جميع المحافظ اليمنية)', badge: 'فلوسك', requiresRef: true }
+];
+
+export const isWalletPaymentMethod = (methodId) => Boolean(methodId && methodId !== 'cod');
+
+export function getPaymentMethodLabel(methodId) {
+  if (!methodId) return 'الدفع عند الاستلام';
+  const found = PAYMENT_METHODS.find((m) => m.id === methodId);
+  if (found) return found.label;
+  if (methodId === 'cash_on_delivery') return 'عند الاستلام';
+  return methodId;
 }
 
 /**
@@ -345,7 +381,7 @@ export function validateCheckoutForm(formData, cartItems = []) {
   }
 
   if (!formData?.phone || !isValidSaudiPhone(formData.phone)) {
-    errors.phone = 'يرجى إدخال رقم جوال سعودي صحيح يبدأ بـ 05 (10 أرقام)';
+    errors.phone = 'يرجى إدخال رقم جوال يمني أو خليجي صحيح (مثال: 77XXXXXXX أو 05XXXXXXXX)';
   }
 
   if (!formData?.city || !String(formData.city).trim()) {
@@ -356,9 +392,14 @@ export function validateCheckoutForm(formData, cartItems = []) {
     errors.address = 'يرجى إدخال العنوان واسم الحي بوضوح (5 أحرف على الأقل)';
   }
 
-  const validPaymentMethods = ['mada', 'apple-pay', 'tabby', 'tamara', 'stc-pay', 'visa'];
+  const validPaymentMethods = PAYMENT_METHODS.map((m) => m.id);
   if (!formData?.paymentMethod || !validPaymentMethods.includes(formData.paymentMethod)) {
     errors.paymentMethod = 'يرجى اختيار طريقة دفع معتمدة';
+  } else if (isWalletPaymentMethod(formData.paymentMethod)) {
+    const cleanRef = String(formData.paymentReference || '').trim();
+    if (cleanRef.length < 3) {
+      errors.paymentReference = 'يرجى كتابة الرقم المرجعي للعملية';
+    }
   }
 
   return {
@@ -372,22 +413,26 @@ export function validateCheckoutForm(formData, cartItems = []) {
  */
 export function generateWhatsAppOrderUrl({ order, storeSettings = {} }) {
   if (!order) return '';
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
-  const rawWhatsapp = storeSettings?.whatsappNumber || '967775302137';
+  const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
+  const rawWhatsapp = storeSettings?.whatsappNumber || '967777711082';
   const whatsappNumber = rawWhatsapp.replace(/[^\d]/g, '');
 
   const items = Array.isArray(order.items) ? order.items : [];
   const itemsSummary = items
     .map((it) => {
       const size = it.selectedSize || 'قياسي';
-      const color = it.selectedColor || 'وردي';
-      const embroidery = it.customBabyName ? `، تطريز اسم: ${it.customBabyName}` : '';
+      const color = it.selectedColor || 'أسود ملكي';
+      const embroidery = it.customBabyName ? `، نقش/إهداء: ${it.customBabyName}` : '';
       const notes = it.customNotes ? ` (ملاحظة: ${it.customNotes})` : '';
       return `- ${it.name} (مقاس: ${size}، لون: ${color}${embroidery}${notes}) × ${it.quantity}`;
     })
     .join('\n');
 
   const customer = order.customer || {};
+  const paymentLines = [`طريقة الدفع: ${getPaymentMethodLabel(customer.paymentMethod)}`];
+  if (customer.paymentReference) {
+    paymentLines.push(`الرقم المرجعي للعملية: ${customer.paymentReference}`);
+  }
   const message = [
     `مرحباً متجر ${storeName}`,
     `أرغب بتأكيد طلبي رقم: *${order.id}*`,
@@ -399,11 +444,11 @@ export function generateWhatsAppOrderUrl({ order, storeSettings = {} }) {
     `الاسم: ${customer.name || ''}`,
     `الجوال: ${customer.phone || ''}`,
     `العنوان: ${customer.city || ''} - ${customer.address || ''}`,
-    `طريقة الدفع: ${customer.paymentMethod || ''}`,
+    ...paymentLines,
     order.shippingPendingApproval && !order.shippingApprovedByAdmin
-      ? 'رسوم التوصيل: يُحدد بعد موافقة الإدارة'
-      : `رسوم التوصيل: ${order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost} ر.س`}`,
-    `المبلغ الإجمالي: *${order.total} ر.س*`,
+      ? 'رسوم التوصيل: عند الاستلام'
+      : `رسوم التوصيل: ${order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost} ر.ي`}`,
+    `المبلغ الإجمالي: *${order.total} ر.ي*`,
     '',
     'شكراً لكم!'
   ].join('\n');
@@ -415,10 +460,17 @@ export function generateWhatsAppOrderUrl({ order, storeSettings = {} }) {
  * Helper to get a color circle background class for a given color name.
  */
 export function getColorBadgeBg(colorName) {
-  if (!colorName) return 'bg-pink-300';
-  if (colorName.includes('سماوي') || colorName.includes('أزرق')) return 'bg-sky-400';
-  if (colorName.includes('أبيض')) return 'bg-slate-200';
-  if (colorName.includes('بيج') || colorName.includes('كريمي')) return 'bg-amber-200';
+  if (!colorName) return 'bg-amber-600';
+  if (colorName.includes('أسود')) return 'bg-slate-900';
+  if (colorName.includes('بني') || colorName.includes('شوكولاتة')) return 'bg-amber-800';
+  if (colorName.includes('عسلي') || colorName.includes('جملي')) return 'bg-amber-600';
+  if (colorName.includes('صحراوي') || colorName.includes('بيج')) return 'bg-amber-200';
   if (colorName.includes('ذهبي')) return 'bg-amber-400';
-  return 'bg-pink-400';
+  if (colorName.includes('عنابي') || colorName.includes('أحمر')) return 'bg-rose-800';
+  if (colorName.includes('زيتوني') || colorName.includes('أخضر')) return 'bg-lime-700';
+  if (colorName.includes('سماوي') || colorName.includes('أزرق') || colorName.includes('كحلي')) return 'bg-blue-900';
+  if (colorName.includes('أبيض')) return 'bg-slate-200';
+  if (colorName.includes('رمادي')) return 'bg-slate-400';
+  if (colorName.includes('وردي')) return 'bg-pink-300';
+  return 'bg-amber-600';
 }

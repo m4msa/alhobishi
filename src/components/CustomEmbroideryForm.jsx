@@ -43,23 +43,23 @@ export default function CustomEmbroideryForm({
   };
 
   return (
-    <div className={`storefront-embroidery-box bg-pink-50/70 border border-pink-200/80 rounded-2xl ${compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-4 sm:p-5 space-y-3.5'}`}>
+    <div className={`storefront-embroidery-box bg-amber-50/70 border border-amber-200/80 rounded-2xl ${compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-4 sm:p-5 space-y-3.5'}`}>
       
       {/* 1. Header: Section title and Language switch */}
       <div className="flex items-center justify-between">
         <label className={`font-bold text-slate-900 flex items-center gap-1.5 ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>
-          <PenTool className="w-4 h-4 text-[#DF7E93]" />
-          <span>تطريز اسم المولود مجاناً حسب رغبتك:</span>
+          <PenTool className="w-4 h-4 text-[#B45309]" />
+          <span>تغليف وإهداء فاخر ونقش الاسم مجاناً:</span>
         </label>
 
-        <div className="flex items-center bg-white rounded-xl p-0.5 border border-pink-200 shadow-2xs text-[11px]">
+        <div className="flex items-center bg-white rounded-xl p-0.5 border border-amber-200 shadow-2xs text-[11px]">
           <button
             type="button"
             onClick={() => setNameLanguage('ar')}
             className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
               nameLanguage === 'ar'
-                ? 'bg-[#DF7E93] text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#DF7E93]'
+                ? 'bg-[#B45309] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#B45309]'
             }`}
           >
             عربي
@@ -69,8 +69,8 @@ export default function CustomEmbroideryForm({
             onClick={() => setNameLanguage('en')}
             className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
               nameLanguage === 'en'
-                ? 'bg-[#DF7E93] text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#DF7E93]'
+                ? 'bg-[#B45309] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#B45309]'
             }`}
           >
             English
@@ -84,18 +84,18 @@ export default function CustomEmbroideryForm({
         dir={nameLanguage === 'en' ? 'ltr' : 'rtl'}
         placeholder={
           nameLanguage === 'en'
-            ? 'Type baby name in English (e.g. Faisal / Sarah)'
-            : 'اكتب اسم المولود بالعربية (مثال: فيصل / سارة)'
+            ? 'Type engraving / gift name in English (e.g. Fahad / Noura)'
+            : 'اكتب الاسم للنقش أو كرت الإهداء (مثال: فهد / نورة)'
         }
         value={customBabyName}
         onChange={(e) => setCustomBabyName(e.target.value)}
-        className="w-full bg-white border border-pink-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none focus:border-[#DF7E93] focus:ring-2 focus:ring-pink-100 shadow-2xs transition-all"
-        aria-label="اسم المولود للتطريز"
+        className="w-full bg-white border border-amber-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none focus:border-[#B45309] focus:ring-2 focus:ring-amber-100 shadow-2xs transition-all"
+        aria-label="الاسم للنقش أو الإهداء"
       />
 
       {/* 3. Thread Color Selection */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5 text-xs">
-        <span className="text-slate-700 font-bold">لون خيط التطريز المفضل:</span>
+        <span className="text-slate-700 font-bold">لون الشريط والتغليف الفاخر:</span>
         <div className="flex flex-wrap gap-1.5">
           {threadColors.map((tc) => (
             <button
@@ -104,7 +104,7 @@ export default function CustomEmbroideryForm({
               onClick={() => setThreadColor(tc)}
               className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all ${
                 threadColor === tc
-                  ? 'bg-[#DF7E93] text-white border-[#DF7E93] shadow-xs'
+                  ? 'bg-[#B45309] text-white border-[#B45309] shadow-xs'
                   : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
               }`}
             >
@@ -115,7 +115,7 @@ export default function CustomEmbroideryForm({
       </div>
 
       {/* 4. Optional Custom Design Pattern File Upload */}
-      <div className="pt-1 border-t border-pink-200/60">
+      <div className="pt-1 border-t border-amber-200/60">
         <input
           type="file"
           ref={fileInputRef}
@@ -129,10 +129,10 @@ export default function CustomEmbroideryForm({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full py-2.5 px-3 bg-white hover:bg-pink-100/50 border border-dashed border-pink-300 rounded-xl text-xs font-bold text-[#DF7E93] flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+            className="w-full py-2.5 px-3 bg-white hover:bg-amber-100/50 border border-dashed border-amber-300 rounded-xl text-xs font-bold text-[#B45309] flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
           >
-            <Upload className="w-4 h-4 text-[#DF7E93]" />
-            <span>إرفاق صورة أو باترون لتطريز خاص (اختياري)</span>
+            <Upload className="w-4 h-4 text-[#B45309]" />
+            <span>إرفاق صورة أو شعار للإهداء الخاص (اختياري)</span>
           </button>
         ) : (
           <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-emerald-200 shadow-2xs text-xs">
@@ -163,11 +163,11 @@ export default function CustomEmbroideryForm({
       <div className="pt-1">
         <textarea
           rows={2}
-          placeholder="ملاحظات إضافية للتفصيل أو مكان التطريز (مثال: كتابة الاسم على البطانية والقبعة بخط الرقعة)..."
+          placeholder="ملاحظات إضافية للتغليف أو المقاس (مثال: تجهيز علبة هدية فاخرة مع كرت إهداء)..."
           value={customNotes}
           onChange={(e) => setCustomNotes(e.target.value)}
-          className="w-full bg-white border border-pink-200 rounded-xl p-2.5 text-xs outline-none focus:border-[#DF7E93] text-right shadow-2xs resize-none"
-          aria-label="ملاحظات إضافية للتفصيل"
+          className="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs outline-none focus:border-[#B45309] text-right shadow-2xs resize-none"
+          aria-label="ملاحظات إضافية للتغليف"
         />
       </div>
 

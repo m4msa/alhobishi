@@ -60,18 +60,18 @@ export function hexToRgb(hex) {
   if (clean.length === 3) {
     clean = clean.split('').map(c => c + c).join('');
   }
-  if (clean.length !== 6) return [223, 126, 147];
+  if (clean.length !== 6) return [180, 83, 9];
   const num = parseInt(clean, 16);
-  if (isNaN(num)) return [223, 126, 147];
+  if (isNaN(num)) return [180, 83, 9];
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
 /**
- * Intelligent helper to map RGB values to elegant Arabic baby store names
+ * Intelligent helper to map RGB values to elegant Arabic footwear store color names
  */
 export function getArabicColorName(r, g, b) {
   if (r > 245 && g > 245 && b > 245) return 'أبيض ناصع';
-  if (r > 235 && g > 235 && b > 235) return 'أبيض قطني';
+  if (r > 235 && g > 235 && b > 235) return 'أبيض عاجي';
   if (r > 240 && g > 235 && b > 215) return 'سكري ملكي';
   if (r > 230 && g > 215 && b > 185) return 'بيج كريمي';
   if (r > 210 && g > 190 && b > 160) return 'بيج كراميل';
@@ -107,8 +107,8 @@ export function getArabicColorName(r, g, b) {
 
   // Yellows & Golds
   if (r > 220 && g > 200 && b < 120) return 'أصفر ليموني ناعم';
-  if (r > 200 && g > 150 && b < 60) return 'ذهبي تطريز ملكي';
-  if (r > 180 && g > 100 && b < 50) return 'بني كراميل';
+  if (r > 200 && g > 150 && b < 60) return 'ذهبي ملكي';
+  if (r > 180 && g > 100 && b < 50) return 'بني جملي';
 
   // Purples
   if (r > 170 && b > 190 && g < 170) return 'لافندر ناعم';
@@ -129,7 +129,7 @@ const STANDARD_PALETTE = [
   // Row 2: Baby pastels
   ['#FFFBEB', '#FEF3C7', '#FDE68A', '#FEE2E2', '#FCE7F3', '#F3E8FF', '#E0E7FF', '#E0F2FE'],
   // Row 3: Signature store tones
-  ['#F4B5C3', '#E88E9F', '#DF7E93', '#F87171', '#FB923C', '#FBBF24', '#34D399', '#38BDF8'],
+  ['#B45309', '#D97706', '#F59E0B', '#F87171', '#DF7E93', '#34D399', '#38BDF8', '#1E293B'],
   // Row 4: Deep luxurious tones
   ['#BE185D', '#B91C1C', '#C2410C', '#B45309', '#047857', '#0369A1', '#1D4ED8', '#1E3A8A'],
   // Row 5: Embroidery & earth tones
@@ -146,13 +146,13 @@ const STANDARD_PALETTE = [
  * 5. Unified single square color box: Displays the selected color, hex code, and live confirmation
  */
 export default function InteractiveColorBox({
-  colorHex = '#DF7E93',
+  colorHex = '#B45309',
   onChangeHex = () => {},
   onSuggestName = () => {},
   label = 'مربع الألوان الشامل (مرر المؤشر واضغط لاختيار اللون فوراً)'
 }) {
   const [activeTab, setActiveTab] = useState('custom'); // 'custom' (Pasirinktinės) | 'standard' (Standartinės)
-  const initialColorRef = useRef(colorHex || '#DF7E93');
+  const initialColorRef = useRef(colorHex || '#B45309');
 
   // Parse initial HSL & RGB
   const initialRgb = useMemo(() => hexToRgb(colorHex), [colorHex]);

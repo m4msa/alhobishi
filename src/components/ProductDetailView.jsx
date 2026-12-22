@@ -62,8 +62,8 @@ function ProductDetailView({
 }) {
   if (!product) return null;
 
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
-  const whatsappNumber = storeSettings?.whatsappNumber || '967775302137';
+  const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
+  const whatsappNumber = storeSettings?.whatsappNumber || '967777711082';
 
   // 1. Build unified media items
   const mediaItems = useMemo(() => buildProductMediaItems(product), [product]);
@@ -169,7 +169,7 @@ function ProductDetailView({
     return categories.find((c) => c.id === product.category);
   }, [categories, product.category]);
 
-  const categoryName = categoryObj?.name || 'مستلزمات الأطفال';
+  const categoryName = categoryObj?.name || 'الأحذية الفاخرة';
   const discountPercent = calculateDiscountPercent(product.originalPrice, product.price);
 
   // Related products from the same category (available only)
@@ -339,20 +339,20 @@ function ProductDetailView({
         <button
           type="button"
           onClick={onGoBack || onReturnHome}
-          className="inline-flex items-center gap-2 bg-white hover:bg-pink-50 text-slate-800 hover:text-[#DF7E93] border border-pink-200/90 px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 bg-white hover:bg-amber-50 text-slate-800 hover:text-[#B45309] border border-amber-200/90 px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
           title="رجوع"
         >
-          <ArrowRight className="w-4 h-4 text-[#DF7E93]" />
+          <ArrowRight className="w-4 h-4 text-[#B45309]" />
           <span>رجوع</span>
         </button>
 
         <button
           type="button"
           onClick={handleShare}
-          className="inline-flex items-center gap-2 bg-white hover:bg-pink-50 text-slate-700 hover:text-[#DF7E93] border border-pink-200/90 px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 bg-white hover:bg-amber-50 text-slate-700 hover:text-[#B45309] border border-amber-200/90 px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
           title="مشاركة المنتج"
         >
-          <Share2 className="w-4 h-4 text-[#DF7E93]" />
+          <Share2 className="w-4 h-4 text-[#B45309]" />
           <span>{copiedLink ? 'تم نسخ الرابط' : 'مشاركة'}</span>
         </button>
       </div>
@@ -360,13 +360,13 @@ function ProductDetailView({
       {/* 2. Interactive Breadcrumb Navigation Card */}
       <nav 
         aria-label="مسار التنقل" 
-        className="w-full bg-white px-4 py-3 sm:py-3.5 rounded-2xl border border-pink-100 shadow-2xs leading-relaxed"
+        className="w-full bg-white px-4 py-3 sm:py-3.5 rounded-2xl border border-amber-100 shadow-2xs leading-relaxed"
       >
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-600">
           <button
             type="button"
             onClick={onReturnHome}
-            className="hover:text-[#DF7E93] transition-colors hover:underline cursor-pointer py-0.5 shrink-0"
+            className="hover:text-[#B45309] transition-colors hover:underline cursor-pointer py-0.5 shrink-0"
             title="الانتقال إلى الرئيسية"
           >
             الرئيسية
@@ -377,7 +377,7 @@ function ProductDetailView({
           <button
             type="button"
             onClick={() => onNavigateCategory && onNavigateCategory('all')}
-            className="hover:text-[#DF7E93] transition-colors hover:underline cursor-pointer py-0.5 shrink-0"
+            className="hover:text-[#B45309] transition-colors hover:underline cursor-pointer py-0.5 shrink-0"
             title="الانتقال إلى كافة الأقسام"
           >
             الأقسام
@@ -388,7 +388,7 @@ function ProductDetailView({
           <button
             type="button"
             onClick={() => onNavigateCategory && onNavigateCategory(categoryObj ? categoryObj.id : (product.category || 'all'))}
-            className="hover:text-[#DF7E93] transition-colors hover:underline text-[#DF7E93] font-bold cursor-pointer py-0.5 shrink-0"
+            className="hover:text-[#B45309] transition-colors hover:underline text-[#B45309] font-bold cursor-pointer py-0.5 shrink-0"
             title={`الانتقال إلى قسم ${categoryName}`}
           >
             {categoryName}
@@ -429,6 +429,7 @@ function ProductDetailView({
                   <video
                     ref={videoRef}
                     src={currentMedia.url}
+                    poster={product.image}
                     autoPlay
                     loop
                     muted={isMuted}
@@ -443,7 +444,7 @@ function ProductDetailView({
                       onClick={toggleVideoPlayback}
                       className="bg-slate-900/85 backdrop-blur-md text-white p-2 rounded-xl hover:bg-slate-900 transition-all shadow-md flex items-center gap-1.5 text-xs font-bold cursor-pointer"
                     >
-                      {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current text-pink-400" />}
+                      {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current text-amber-400" />}
                       <span>{isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}</span>
                     </button>
 
@@ -478,7 +479,7 @@ function ProductDetailView({
               {currentMedia.type === 'image' && (
                 <div className="absolute top-3 right-3 flex items-center gap-1 z-10 pointer-events-none">
                   <span className="bg-white/90 backdrop-blur-md text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs flex items-center gap-1 border border-slate-200">
-                    <ZoomIn className="w-3.5 h-3.5 text-[#DF7E93]" />
+                    <ZoomIn className="w-3.5 h-3.5 text-[#B45309]" />
                     <span>تكبير الصورة</span>
                   </span>
                 </div>
@@ -505,7 +506,7 @@ function ProductDetailView({
                       key={idx} 
                       className={`h-1.5 rounded-full transition-all ${
                         activeMediaIndex === idx 
-                          ? 'w-6 bg-[#DF7E93] shadow-xs' 
+                          ? 'w-6 bg-[#B45309] shadow-xs' 
                           : 'w-1.5 bg-slate-300'
                       }`}
                     />
@@ -525,7 +526,7 @@ function ProductDetailView({
                     onClick={() => handleSelectMedia(idx)}
                     className={`relative w-16 h-16 rounded-2xl overflow-hidden border-2 shrink-0 transition-all bg-white p-1 flex items-center justify-center cursor-pointer ${
                       activeMediaIndex === idx 
-                        ? 'border-[#DF7E93] scale-105 shadow-md ring-2 ring-pink-100' 
+                        ? 'border-[#B45309] scale-105 shadow-md ring-2 ring-amber-100' 
                         : 'border-slate-200 opacity-70 hover:opacity-100'
                     }`}
                   >
@@ -555,8 +556,8 @@ function ProductDetailView({
               
               {/* Category Badge */}
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold bg-pink-50 text-[#DF7E93] px-3.5 py-1.5 rounded-full border border-pink-200/60 inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#DF7E93]" />
+                <span className="text-xs font-bold bg-amber-50 text-[#B45309] px-3.5 py-1.5 rounded-full border border-amber-200/60 inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
                   <span>{categoryName}</span>
                 </span>
               </div>
@@ -567,14 +568,14 @@ function ProductDetailView({
               </h1>
 
               {/* Pricing Box */}
-              <div className="pinner-price-box bg-gradient-to-r from-pink-50/60 via-amber-50/30 to-pink-50/60 p-4 rounded-2xl border border-pink-100 flex flex-wrap items-baseline justify-between gap-3">
+              <div className="pinner-price-box bg-gradient-to-r from-amber-50/70 via-yellow-50/40 to-amber-50/70 p-4 rounded-2xl border border-amber-100 flex flex-wrap items-baseline justify-between gap-3">
                 <div className="flex items-baseline gap-3">
-                  <span className="pinner-price text-3xl sm:text-4xl font-black text-[#DF7E93]">
-                    {product.price} <span className="text-base font-bold text-slate-700">ر.س</span>
+                  <span className="pinner-price text-3xl sm:text-4xl font-black text-[#B45309]">
+                    {product.price} <span className="text-base font-bold text-slate-700">ر.ي</span>
                   </span>
                   {product.originalPrice && (
                     <span className="price-old text-base text-slate-400 line-through">
-                      {product.originalPrice} ر.س
+                      {product.originalPrice} ر.ي
                     </span>
                   )}
                   {discountPercent > 0 && (
@@ -721,8 +722,8 @@ function ProductDetailView({
                             onClick={() => handleSelectColorOption(c)}
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                               isSelected
-                                ? 'pinner-opt-selected bg-[#DF7E93] text-white border-[#DF7E93] shadow-xs scale-105'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-pink-300'
+                                ? 'pinner-opt-selected bg-[#B45309] text-white border-[#B45309] shadow-xs scale-105'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300'
                             }`}
                           >
                             {c.name}
@@ -744,7 +745,7 @@ function ProductDetailView({
                               style={{ backgroundColor: c.hex || undefined }}
                               className={`w-8 h-8 rounded-full border-2 transition-all flex items-center justify-center ${!c.hex ? c.bg : ''} ${
                                 isSelected
-                                  ? 'border-[#DF7E93] ring-2 ring-pink-200 scale-110 shadow-xs'
+                                  ? 'border-[#B45309] ring-2 ring-amber-200 scale-110 shadow-xs'
                                   : 'border-slate-200 group-hover:scale-105'
                               }`}
                             >
@@ -752,7 +753,7 @@ function ProductDetailView({
                                 <Check className={`w-3.5 h-3.5 ${c.hex === '#F8FAFC' || c.hex === '#FFFFFF' || c.name.includes('أبيض') ? 'text-slate-800' : 'text-white'}`} />
                               )}
                             </div>
-                            <span className={`text-[10px] font-bold max-w-[60px] truncate text-center ${isSelected ? 'text-[#DF7E93]' : 'text-slate-600'}`}>
+                            <span className={`text-[10px] font-bold max-w-[60px] truncate text-center ${isSelected ? 'text-[#B45309]' : 'text-slate-600'}`}>
                               {c.name}
                             </span>
                           </button>
@@ -767,8 +768,8 @@ function ProductDetailView({
                           onClick={() => handleSelectColorOption(c)}
                           className={`flex flex-col items-center gap-1 p-1 rounded-xl border-2 transition-all cursor-pointer bg-white ${
                             isSelected
-                              ? 'border-[#DF7E93] ring-2 ring-pink-200 scale-105 shadow-xs'
-                              : 'border-slate-200 hover:border-pink-300'
+                              ? 'border-[#B45309] ring-2 ring-amber-200 scale-105 shadow-xs'
+                              : 'border-slate-200 hover:border-amber-300'
                           }`}
                           title={c.name}
                         >
@@ -780,7 +781,7 @@ function ProductDetailView({
                               className="w-full h-full object-cover"
                             />
                           </div>
-                          <span className={`text-[10px] font-bold px-1 max-w-[65px] truncate text-center ${isSelected ? 'text-[#DF7E93]' : 'text-slate-600'}`}>
+                          <span className={`text-[10px] font-bold px-1 max-w-[65px] truncate text-center ${isSelected ? 'text-[#B45309]' : 'text-slate-600'}`}>
                             {c.name}
                           </span>
                         </button>
@@ -831,7 +832,7 @@ function ProductDetailView({
                   className={`flex-1 py-3.5 px-6 rounded-2xl text-xs sm:text-sm font-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-md cursor-pointer ${
                     added
                       ? 'pinner-added-btn bg-emerald-600 text-white shadow-emerald-200'
-                      : 'pinner-add-cart-btn bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200'
+                      : 'pinner-add-cart-btn bg-[#B45309] hover:bg-[#92400E] text-white shadow-amber-200'
                   }`}
                 >
                   {added ? (
@@ -842,7 +843,7 @@ function ProductDetailView({
                   ) : (
                     <>
                       <ShoppingBag className="w-5 h-5 stroke-[2]" />
-                      <span>إضافة للسلة ({product.price * quantity} ر.س)</span>
+                      <span>إضافة للسلة ({product.price * quantity} ر.ي)</span>
                     </>
                   )}
                 </button>
@@ -861,7 +862,7 @@ function ProductDetailView({
                 </button>
 
                 <a
-                  href={`https://wa.me/${String(whatsappNumber).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً متجر ${storeName}، أود الاستفسار عن منتج: ${product.name} (السعر: ${product.price} ر.س)`)}`}
+                  href={`https://wa.me/${String(whatsappNumber).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً متجر ${storeName}، أود الاستفسار عن منتج: ${product.name} (السعر: ${product.price} ر.ي)`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="pinner-whatsapp-btn w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
@@ -878,18 +879,18 @@ function ProductDetailView({
             {/* Quality & Trust Badges */}
             <div className="pinner-trust-grid grid grid-cols-3 gap-2 pt-4 border-t border-slate-100 text-[11px] text-slate-500 text-center">
               <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
-                <Truck className="w-5 h-5 text-[#DF7E93]" />
+                <Truck className="w-5 h-5 text-[#B45309]" />
                 <span className="font-bold text-slate-700">شحن سريع</span>
-                <span className="text-[10px] text-slate-400">توصيل 2-4 أيام</span>
+                <span className="text-[10px] text-slate-400">توصيل 1-4 أيام</span>
               </div>
               <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                <span className="font-bold text-slate-700">قطن أصلي 100%</span>
-                <span className="text-[10px] text-slate-400">آمن على بشرة الرضيع</span>
+                <span className="font-bold text-slate-700">أصالة مضمونة 100%</span>
+                <span className="text-[10px] text-slate-400">جلود وخامات فاخرة</span>
               </div>
               <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <RefreshCw className="w-5 h-5 text-sky-600" />
-                <span className="font-bold text-slate-700">استرجاع ميسر</span>
+                <span className="font-bold text-slate-700">استبدال ميسر</span>
                 <span className="text-[10px] text-slate-400">خلال 7 أيام</span>
               </div>
             </div>
@@ -902,36 +903,36 @@ function ProductDetailView({
       {/* 4. Specifications & Care Details Accordion / Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         
-        {/* Card 1: مواصفات وخامات القماش */}
+        {/* Card 1: مواصفات وخامات الحذاء */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-            <Sparkles className="w-4 h-4 text-[#DF7E93]" />
+            <Sparkles className="w-4 h-4 text-[#B45309]" />
             <h3>المواصفات والخامات</h3>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            صُنعت جميع قطع هذا الطقم من خيوط القطن العضوي الطبيعي بنسبة 100%، خالية من أية أصباغ كيميائية، فائقة النعومة على بشرة الأطفال الحساسة ومضادة للحساسية.
+            صُنع هذا التصميم من أفخم الجلود الطبيعية والخامات الأصلية المختارة بعناية، مع نعل داخلي مريح وتبطين يمتص الصدمات ليمنحك ثباتاً وراحة طوال اليوم.
           </p>
         </div>
 
-        {/* Card 2: التوصيل والشحن المجاني */}
+        {/* Card 2: التوصيل والشحن السريع */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-            <Truck className="w-4 h-4 text-[#DF7E93]" />
+            <Truck className="w-4 h-4 text-[#B45309]" />
             <h3>الشحن والتوصيل</h3>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            شحن مجاني وسريع لكافة مناطق ومدن المملكة عند الشراء بقيمة 299 ر.س وأكثر. التجهيز والتطريز يتم خلال 24-48 ساعة، والتوصيل خلال 2-4 أيام عمل.
+            شحن سريع وآمن لكافة المدن والمناطق. يتم تجهيز وفحص طلبك بعناية خلال 24 ساعة مع خيار التغليف الفاخر، والتوصيل خلال 1 إلى 4 أيام عمل.
           </p>
         </div>
 
-        {/* Card 3: تعليمات الغسيل والعناية */}
+        {/* Card 3: تعليمات العناية والحفظ */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-            <RefreshCw className="w-4 h-4 text-[#DF7E93]" />
-            <h3>تعليمات العناية والغسيل</h3>
+            <RefreshCw className="w-4 h-4 text-[#B45309]" />
+            <h3>تعليمات العناية بالحذاء</h3>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            يُفضل الغسيل اليدوي أو في الغسالة ببرنامج خفيف على درجة حرارة 30 مئوية. يُمنع استخدام المبيضات للحفاظ على ألوان خيوط التطريز الملكية.
+            يُحفظ في مكان جاف وبعيد عن الرطوبة المباشرة، ويُنصح بتنظيفه بفرشاة ناعمة أو قطعة قماش مبللة برفق واستخدام ملمع الجلود للحفاظ على لمعانه الأصلي.
           </p>
         </div>
 
@@ -939,7 +940,7 @@ function ProductDetailView({
 
       {/* 4.5. Customer Reviews & Ratings Section (تقييمات وآراء العملاء) */}
       <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-pink-100 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-100 pb-4">
           <div>
             <div className="flex items-center gap-2">
               <Star className="w-5 h-5 text-amber-500 fill-amber-400" />
@@ -948,7 +949,7 @@ function ProductDetailView({
               </h2>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              آراء وملاحظات موثقة من أمهات وعائلات اشتروا هذا المنتج الفاخر.
+              آراء وملاحظات موثقة من عملاء متجر الحبيشي لماركات الأحذية.
             </p>
           </div>
 
@@ -1006,7 +1007,7 @@ function ProductDetailView({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="review-avatar w-8 h-8 rounded-full bg-pink-100 text-[#DF7E93] flex items-center justify-center font-black text-xs">
+                      <div className="review-avatar w-8 h-8 rounded-full bg-amber-100 text-[#B45309] flex items-center justify-center font-black text-xs">
                         {rev.customerName ? rev.customerName.charAt(0) : 'ع'}
                       </div>
                       <div>
@@ -1039,7 +1040,7 @@ function ProductDetailView({
             ))}
           </div>
         ) : (
-          <div className="bg-pink-50/30 rounded-2xl p-6 text-center border border-pink-100/60 space-y-2">
+          <div className="bg-amber-50/30 rounded-2xl p-6 text-center border border-amber-100/60 space-y-2">
             <p className="text-xs sm:text-sm font-bold text-slate-700">
               لا توجد تقييمات منشورة لهذا المنتج حتى الآن.
             </p>
@@ -1053,7 +1054,7 @@ function ProductDetailView({
         <div className="bg-slate-50/90 rounded-2xl p-5 sm:p-6 border border-slate-200/90 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#DF7E93]" />
+              <Sparkles className="w-4 h-4 text-[#B45309]" />
               <span>شاركينا رأيك وتقييمك للمنتج</span>
             </h3>
             <span className="text-[11px] text-slate-500 font-bold">تقييم العملاء</span>
@@ -1130,10 +1131,10 @@ function ProductDetailView({
                   <input
                     type="text"
                     required
-                    placeholder="مثال: أم راكان / سارة العتيبي"
+                    placeholder="مثال: وضاح الحميري / أروى الأصبحي"
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-[#DF7E93]"
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-[#B45309]"
                   />
                 </div>
 
@@ -1146,7 +1147,7 @@ function ProductDetailView({
                     placeholder="example@gmail.com"
                     value={reviewerEmail}
                     onChange={(e) => setReviewerEmail(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-[#DF7E93] dir-ltr text-right"
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-[#B45309] dir-ltr text-right"
                   />
                 </div>
               </div>
@@ -1160,10 +1161,10 @@ function ProductDetailView({
                   required
                   rows={3}
                   maxLength={500}
-                  placeholder="كيف كانت جودة القماش، التطريز، المقاس، وسرعة التوصيل؟ شاركنا رأيك بكل أمانة..."
+                  placeholder="كيف كانت جودة الجلد والخامة، راحة المقاس، الفخامة، وسرعة التوصيل؟ شاركنا رأيك بكل أمانة..."
                   value={reviewerComment}
                   onChange={(e) => setReviewerComment(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs font-medium outline-none focus:border-[#DF7E93] resize-none leading-relaxed"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs font-medium outline-none focus:border-[#B45309] resize-none leading-relaxed"
                 />
               </div>
 
@@ -1171,7 +1172,7 @@ function ProductDetailView({
               <button
                 type="submit"
                 disabled={isSubmittingReview}
-                className="w-full sm:w-auto px-6 py-3 bg-[#DF7E93] hover:bg-[#d06b82] text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto px-6 py-3 bg-[#B45309] hover:bg-[#92400E] text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 <span>{isSubmittingReview ? 'جارٍ الإرسال...' : 'إرسال التقييم'}</span>
@@ -1184,9 +1185,9 @@ function ProductDetailView({
       {/* 5. Related Products Section */}
       {relatedProducts.length > 0 && (
         <section className="space-y-4 pt-4">
-          <div className="flex items-center justify-between border-b border-pink-100 pb-3">
+          <div className="flex items-center justify-between border-b border-amber-100 pb-3">
             <div>
-              <span className="text-xs font-bold text-[#DF7E93]">تشكيلة مختارة</span>
+              <span className="text-xs font-bold text-[#B45309]">تشكيلة مختارة</span>
               <h2 className="text-lg sm:text-xl font-black text-slate-900">
                 منتجات مشابهة قد تنال إعجابك
               </h2>
@@ -1195,7 +1196,7 @@ function ProductDetailView({
               <button
                 type="button"
                 onClick={() => onNavigateCategory && onNavigateCategory(categoryObj.id)}
-                className="text-xs font-bold text-[#DF7E93] hover:underline cursor-pointer"
+                className="text-xs font-bold text-[#B45309] hover:underline cursor-pointer"
               >
                 عرض المزيد من {categoryName}
               </button>

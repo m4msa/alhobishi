@@ -79,7 +79,7 @@ export default function App() {
 
   // Load initial data from localStorage
   const [products, setProducts] = useState(() => {
-    const saved = localStorage.getItem('angel_products_v7');
+    const saved = localStorage.getItem('hubaishi_products_v1');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -92,11 +92,11 @@ export default function App() {
   });
 
   const [categories, setCategories] = useState(() => {
-    const saved = localStorage.getItem('angel_categories_v6');
+    const saved = localStorage.getItem('hubaishi_categories_v1');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length >= 10) {
+        if (Array.isArray(parsed) && parsed.length >= 6) {
           return parsed.map((c) => {
             const init = initialCategories.find((i) => i.id === c.id);
             return {
@@ -116,7 +116,7 @@ export default function App() {
   });
 
   const [cart, setCart] = useState(() => {
-    const saved = localStorage.getItem('angel_cart');
+    const saved = localStorage.getItem('hubaishi_cart');
     try {
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -127,7 +127,7 @@ export default function App() {
   const [orders, setOrders] = useState([]);
 
   const [wishlist, setWishlist] = useState(() => {
-    const saved = localStorage.getItem('angel_wishlist');
+    const saved = localStorage.getItem('hubaishi_wishlist');
     try {
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -137,26 +137,33 @@ export default function App() {
 
   // Global Store Settings (Colors, Names, Socials, Shipping & Coupons)
   const defaultStoreSettings = {
-    storeName: 'الملاك الصغير',
-    storeSubtitle: 'Little Angel Store',
-    storeDescription: 'متجر سعودي رائد يوفر أرقى مستلزمات المواليد والأمهات، متخصص في أطقم الاستقبال الملكية المطرزة حسب الطلب، والمهادات والسرائر الآمنة لنمنح صغيرك بداية حياة مفعمة بالحب والأناقة.',
+    storeName: 'الحبيشي لماركات الأحذية',
+    storeSubtitle: 'Al-Hubaishi Shoes Brands',
+    storeDescription: 'الحبيشي لماركات الأحذية العالمية (إب - شارع العدين جوار مركز النمر التجاري) — تحطيم الأسعار حتى 50% وعرض الثلاثية: اشتري قطعتين والثالثة هدية مجاناً! أحذية وجزمات رجالية POOLOO وRolang، كعوب زارا وجيمي شو ومانجو وطقومات كريسبيلا، صنادل R.D.T وكلاركس، كوتشات سكيتشرز وأحذية أطفال ولادي وبناتي مع توصيل لجميع المحافظات.',
     logoUrl: '/logo.png',
     ...DEFAULT_THEME_COLORS,
-    announcementText: 'شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%',
-    couponCode: 'FIRST10',
-    couponDiscountPercent: 10,
-    freeShippingThreshold: 299,
-    standardShippingFee: 25,
+    announcementText: '🔥 تحطيم الأسعار حتى 50% | عرض الثلاثية: اشتري قطعتين والثالثة مجاناً · توصيل لكل المحافظات | كود GOLD20',
+    couponCode: 'GOLD20',
+    couponDiscountPercent: 20,
+    freeShippingThreshold: 25000,
+    standardShippingFee: 1000,
     autoShippingEnabled: false,
-    whatsappNumber: '967775302137',
-    displayPhoneNumber: '+967 775 302 137',
-    instagramUrl: 'https://instagram.com',
-    tiktokUrl: 'https://tiktok.com',
-    snapchatUrl: 'https://snapchat.com'
+    whatsappNumber: '967777711082',
+    displayPhoneNumber: '+967 777 711 082',
+    contactEmail: 'abomohmdabrahim7727@gmail.com',
+    storeLocation: 'إب - شارع العدين الرئيسي، جوار مركز النمر التجاري',
+    instagramUrl: 'https://www.instagram.com/alhobishishoes?gwpx=c3V2MzUxcGF2MnA=',
+    tiktokUrl: 'https://www.tiktok.com/@alhobishishoes?_r=1&_t=ZS-9BsN3zw3BZw',
+    facebookUrl: 'https://www.facebook.com/hobishishoes/',
+    facebookWomensUrl: 'https://www.facebook.com/share/1KxwRFN466/',
+    telegramUrl: 'https://t.me/ALhobishi',
+    footerTrustBadgeText: 'ضمان سنة على سكيتشرز الأصلي واستبدال سهل خلال 7 أيام · فرع إب: شارع العدين جوار مركز النمر التجاري',
+    showFooterPaymentMethods: true,
+    snapchatUrl: ''
   };
 
   const [storeSettings, setStoreSettings] = useState(() => {
-    const saved = localStorage.getItem('angel_store_settings');
+    const saved = localStorage.getItem('hubaishi_store_settings');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -171,7 +178,7 @@ export default function App() {
       const saved = await api.updateSettings(newSettings);
       const merged = { ...storeSettings, ...(saved || newSettings) };
       setStoreSettings(merged);
-      localStorage.setItem('angel_store_settings', JSON.stringify(merged));
+      localStorage.setItem('hubaishi_store_settings', JSON.stringify(merged));
     } catch (err) {
       showToast(err?.message || 'تعذر حفظ الإعدادات');
     }
@@ -225,11 +232,14 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
 
-    // Purge any legacy insecure caches from older versions
+    // Purge any legacy or old-brand caches from localStorage
     try {
-      localStorage.removeItem('angel_users_v2');
-      localStorage.removeItem('angel_users');
-      localStorage.removeItem('angel_orders');
+      [
+        'angel_users_v2', 'angel_users', 'angel_orders', 'angel_products_v7',
+        'angel_products_v6', 'angel_products', 'angel_categories_v6',
+        'angel_categories', 'angel_store_settings', 'angel_store_reviews',
+        'angel_current_user', 'angel_cart', 'angel_wishlist', 'angel_auth_token'
+      ].forEach((k) => localStorage.removeItem(k));
     } catch {}
 
     async function syncWithBackend() {
@@ -280,7 +290,7 @@ export default function App() {
             setIsAdminLoggedIn(false);
             setOrders([]);
             setUsersList([]);
-            sessionStorage.removeItem('angel_admin_logged');
+            sessionStorage.removeItem('hubaishi_admin_logged');
           }
         }
       } catch (err) {
@@ -301,7 +311,7 @@ export default function App() {
   const [reviewsList, setReviewsList] = useState([]);
 
   useEffect(() => {
-    localStorage.setItem('angel_store_reviews', JSON.stringify(reviewsList));
+    localStorage.setItem('hubaishi_store_reviews', JSON.stringify(reviewsList));
   }, [reviewsList]);
 
   // Live product ratings calculation based on approved customer reviews (defaulting to 5 if unrated)
@@ -339,11 +349,11 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {
     if (!api.getAuthToken()) {
       try {
-        localStorage.removeItem('angel_current_user');
+        localStorage.removeItem('hubaishi_current_user');
       } catch {}
       return null;
     }
-    const saved = localStorage.getItem('angel_current_user');
+    const saved = localStorage.getItem('hubaishi_current_user');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -356,31 +366,31 @@ export default function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => {
     return Boolean(
       api.getAuthToken() &&
-      sessionStorage.getItem('angel_admin_logged') === 'true' &&
+      sessionStorage.getItem('hubaishi_admin_logged') === 'true' &&
       checkIsStaff(currentUser)
     );
   });
 
   useEffect(() => {
     if (currentUser && api.getAuthToken()) {
-      localStorage.setItem('angel_current_user', JSON.stringify(currentUser));
+      localStorage.setItem('hubaishi_current_user', JSON.stringify(currentUser));
       const staff = checkIsStaff(currentUser);
       setIsAdminLoggedIn(staff);
       if (staff) {
-        sessionStorage.setItem('angel_admin_logged', 'true');
+        sessionStorage.setItem('hubaishi_admin_logged', 'true');
       } else {
-        sessionStorage.removeItem('angel_admin_logged');
+        sessionStorage.removeItem('hubaishi_admin_logged');
       }
     } else {
-      localStorage.removeItem('angel_current_user');
-      sessionStorage.removeItem('angel_admin_logged');
+      localStorage.removeItem('hubaishi_current_user');
+      sessionStorage.removeItem('hubaishi_admin_logged');
     }
   }, [currentUser]);
 
   useLayoutEffect(() => {
-    localStorage.setItem('angel_store_settings', JSON.stringify(storeSettings));
+    localStorage.setItem('hubaishi_store_settings', JSON.stringify(storeSettings));
     if (storeSettings.storeName) {
-      document.title = `${storeSettings.storeName} | ${storeSettings.storeSubtitle || 'متجر المواليد الفاخر'}`;
+      document.title = `${storeSettings.storeName} | ${storeSettings.storeSubtitle || 'متجر الأحذية الفاخر'}`;
     }
     const activeThemeScope =
       currentRoute === 'admin'
@@ -421,7 +431,7 @@ export default function App() {
     let channel;
     try {
       if (typeof BroadcastChannel !== 'undefined') {
-        channel = new BroadcastChannel('angel_realtime_channel');
+        channel = new BroadcastChannel('hubaishi_realtime_channel');
         channel.onmessage = (event) => {
           if (!event || !event.data) return;
           const { type, payload } = event.data;
@@ -834,13 +844,13 @@ export default function App() {
   };
 
   const [pendingCheckout, setPendingCheckout] = useState(() => {
-    return sessionStorage.getItem('angel_pending_checkout') === 'true';
+    return sessionStorage.getItem('hubaishi_pending_checkout') === 'true';
   });
 
   const handleOpenCheckout = () => {
     if (!currentUser) {
       setPendingCheckout(true);
-      sessionStorage.setItem('angel_pending_checkout', 'true');
+      sessionStorage.setItem('hubaishi_pending_checkout', 'true');
       showToast('يرجى إنشاء حساب أو تسجيل الدخول لحفظ موقع التوصيل وإتمام طلبك');
       openAccountView();
       return;
@@ -853,7 +863,7 @@ export default function App() {
     handleAddToCart(prod, qty, customData);
     if (!currentUser) {
       setPendingCheckout(true);
-      sessionStorage.setItem('angel_pending_checkout', 'true');
+      sessionStorage.setItem('hubaishi_pending_checkout', 'true');
       showToast('يرجى إنشاء حساب أو تسجيل الدخول لحفظ موقع التوصيل وإتمام طلبك');
       openAccountView();
       return;
@@ -956,7 +966,7 @@ export default function App() {
 
   // Dynamic Featured Sections configuration matching the exact AdminPanel category order
   const homeSections = useMemo(() => {
-    const hiddenSectionIds = new Set(['all', 'offers', 'mom-care', 'care-feeding']);
+    const hiddenSectionIds = new Set(['all', 'offers']);
     return categories
       .filter((c) => c && c.id && !hiddenSectionIds.has(c.id))
       .map((cat, idx) => ({
@@ -964,11 +974,10 @@ export default function App() {
         title: cat.name || cat.id,
         storyName: cat.storyName || cat.name || '',
         subtitle: cat.subtitle || '',
-        bannerImage: cat.image || 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=600&q=80',
+        bannerImage: cat.image || '/images/shoes/real-mens-rolang-camel.jpg',
         categoryId: cat.id,
         filter: (p) => {
-          if (cat.id === 'custom-embroidery') return p.hasCustomName || p.category === 'custom-embroidery';
-          if (cat.id === 'baby-clothes') return p.category === 'baby-clothes' || p.category === 'mom-care';
+          if (cat.id === 'luxury-gift') return p.hasCustomName || p.category === 'luxury-gift';
           return p.category === cat.id;
         },
         autoScrollInterval: 3600 + (idx % 4) * 200
@@ -994,7 +1003,7 @@ export default function App() {
           subtitle: section.subtitle,
           image: section.bannerImage,
           categoryId: section.categoryId,
-          actionText: `تسوقي قسم ${section.title}`,
+          actionText: `تسوق قسم ${section.title}`,
           videoProducts: videoProducts,
           video: videoProducts[0].video,
           products: sectionProducts
@@ -1005,22 +1014,19 @@ export default function App() {
 
   // Sync with LocalStorage
   useEffect(() => {
-    localStorage.setItem('angel_products_v7', JSON.stringify(products));
-    localStorage.setItem('angel_products_v6', JSON.stringify(products));
-    localStorage.setItem('angel_products', JSON.stringify(products));
+    localStorage.setItem('hubaishi_products_v1', JSON.stringify(products));
   }, [products]);
 
   useEffect(() => {
-    localStorage.setItem('angel_categories_v6', JSON.stringify(categories));
-    localStorage.setItem('angel_categories', JSON.stringify(categories));
+    localStorage.setItem('hubaishi_categories_v1', JSON.stringify(categories));
   }, [categories]);
 
   useEffect(() => {
-    localStorage.setItem('angel_cart', JSON.stringify(cart));
+    localStorage.setItem('hubaishi_cart', JSON.stringify(cart));
   }, [cart]);
 
   useEffect(() => {
-    localStorage.setItem('angel_wishlist', JSON.stringify(wishlist));
+    localStorage.setItem('hubaishi_wishlist', JSON.stringify(wishlist));
   }, [wishlist]);
 
   const showToast = (msg) => {
@@ -1036,7 +1042,7 @@ export default function App() {
     if (operatorUser) {
       setCurrentUser(operatorUser);
       setIsAdminLoggedIn(true);
-      sessionStorage.setItem('angel_admin_logged', 'true');
+      sessionStorage.setItem('hubaishi_admin_logged', 'true');
       const roleLabel = ROLE_PRESETS[operatorUser.role]?.label || operatorUser.role || 'مسؤول';
       showToast(`مرحباً بك يا ${operatorUser.name} (${roleLabel})! تم تسجيل الدخول بنجاح`);
       await syncAuthenticatedData(operatorUser);
@@ -1049,7 +1055,7 @@ export default function App() {
     setIsAdminLoggedIn(false);
     setOrders([]);
     setUsersList([]);
-    sessionStorage.removeItem('angel_admin_logged');
+    sessionStorage.removeItem('hubaishi_admin_logged');
     api.getReviews().then(r => { if (Array.isArray(r)) setReviewsList(r); }).catch(() => {});
     navigateTo('store');
     showToast('تم تسجيل الخروج وقفل لوحة التحكم بأمان');
@@ -1072,17 +1078,17 @@ export default function App() {
       setCurrentUser(loggedUser);
       setIsAdminLoggedIn(staff);
       if (staff) {
-        sessionStorage.setItem('angel_admin_logged', 'true');
+        sessionStorage.setItem('hubaishi_admin_logged', 'true');
       } else {
-        sessionStorage.removeItem('angel_admin_logged');
+        sessionStorage.removeItem('hubaishi_admin_logged');
       }
 
       await syncAuthenticatedData(loggedUser);
 
-      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
+      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true';
       if (hasPendingCheckout) {
         setPendingCheckout(false);
-        sessionStorage.removeItem('angel_pending_checkout');
+        sessionStorage.removeItem('hubaishi_pending_checkout');
         navigateTo('store');
         setTimeout(() => {
           setIsCheckoutOpen(true);
@@ -1108,10 +1114,10 @@ export default function App() {
         name: data.name.trim(),
         phone: data.phone.trim(),
         email: (data.email || '').trim().toLowerCase(),
-        country: data.country || 'السعودية',
+        country: data.country || 'اليمن',
         city: data.city,
         district: (data.district || '').trim(),
-        address: data.address.trim(),
+        address: (data.address || '').trim(),
         deliveryNotes: (data.deliveryNotes || '').trim(),
         password: data.password.trim(),
         otpCode: data.otpCode ? String(data.otpCode).trim() : undefined
@@ -1129,10 +1135,10 @@ export default function App() {
       setCurrentUser(newUser);
       setIsAdminLoggedIn(false);
 
-      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
+      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true';
       if (hasPendingCheckout) {
         setPendingCheckout(false);
-        sessionStorage.removeItem('angel_pending_checkout');
+        sessionStorage.removeItem('hubaishi_pending_checkout');
         navigateTo('store');
         setTimeout(() => {
           setIsCheckoutOpen(true);
@@ -1177,17 +1183,17 @@ export default function App() {
       setCurrentUser(loggedUser);
       setIsAdminLoggedIn(staff);
       if (staff) {
-        sessionStorage.setItem('angel_admin_logged', 'true');
+        sessionStorage.setItem('hubaishi_admin_logged', 'true');
       } else {
-        sessionStorage.removeItem('angel_admin_logged');
+        sessionStorage.removeItem('hubaishi_admin_logged');
       }
 
       await syncAuthenticatedData(loggedUser);
 
-      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
+      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true';
       if (hasPendingCheckout) {
         setPendingCheckout(false);
-        sessionStorage.removeItem('angel_pending_checkout');
+        sessionStorage.removeItem('hubaishi_pending_checkout');
         navigateTo('store');
         setTimeout(() => {
           setIsCheckoutOpen(true);
@@ -1258,7 +1264,7 @@ export default function App() {
       }
       try {
         if (typeof BroadcastChannel !== 'undefined') {
-          const bc = new BroadcastChannel('angel_realtime_channel');
+          const bc = new BroadcastChannel('hubaishi_realtime_channel');
           bc.postMessage({
             type: 'PERMISSIONS_UPDATED',
             payload: {
@@ -1283,8 +1289,10 @@ export default function App() {
         name: updatedData.name.trim(),
         phone: updatedData.phone.trim(),
         email: (updatedData.email || '').trim(),
+        country: updatedData.country || 'اليمن',
         city: updatedData.city,
-        address: updatedData.address.trim(),
+        district: (updatedData.district || '').trim(),
+        address: (updatedData.address || '').trim(),
         deliveryNotes: (updatedData.deliveryNotes || '').trim()
       });
       if (res?.user) {
@@ -1302,7 +1310,7 @@ export default function App() {
     setIsAdminLoggedIn(false);
     setOrders([]);
     setUsersList([]);
-    sessionStorage.removeItem('angel_admin_logged');
+    sessionStorage.removeItem('hubaishi_admin_logged');
     api.getReviews().then(r => { if (Array.isArray(r)) setReviewsList(r); }).catch(() => {});
     showToast('تم تسجيل الخروج بنجاح');
   };
@@ -1543,7 +1551,7 @@ export default function App() {
       );
       showToast(
         extra.shippingCost !== undefined
-          ? `تمت الموافقة على الطلب #${orderId} وتحديد رسوم التوصيل (${extra.shippingCost} ر.س)`
+          ? `تمت الموافقة على الطلب #${orderId} وتحديد رسوم التوصيل (${extra.shippingCost} ر.ي)`
           : `تم تحديث حالة الطلب #${orderId} إلى: ${newStatus}`
       );
     } catch (err) {
@@ -1613,17 +1621,8 @@ export default function App() {
     if (activeCategory === 'offers') {
       return Boolean(product.originalPrice && product.originalPrice > product.price);
     }
-    if (activeCategory === 'custom-embroidery') {
-      return Boolean(product.hasCustomName || product.category === 'hospital-sets' || product.category === 'custom-embroidery');
-    }
-    if (activeCategory === 'strollers-cribs') {
-      return Boolean(product.category === 'strollers-cribs' || product.category === 'moses-baskets');
-    }
-    if (activeCategory === 'play-mats') {
-      return Boolean(product.category === 'play-mats' || product.category === 'swaddles');
-    }
-    if (activeCategory === 'baby-clothes') {
-      return Boolean(product.category === 'baby-clothes' || product.category === 'heritage-clothes');
+    if (activeCategory === 'luxury-gift') {
+      return Boolean(product.hasCustomName || product.category === 'luxury-gift');
     }
     return activeCategory === 'all' || product.category === activeCategory;
   });
@@ -1694,14 +1693,14 @@ export default function App() {
   // Regular Storefront View
   return (
     <div 
-      className="min-h-screen flex flex-col storefront-themed bg-[#FDF1F4] text-slate-800 relative w-full overflow-x-hidden selection:bg-brand-500 selection:text-white"
+      className="min-h-screen flex flex-col storefront-themed bg-[#FFFBEB] text-slate-800 relative w-full overflow-x-hidden selection:bg-brand-600 selection:text-white"
     >
       
-      {/* Tefly Frhaty Style Splash Screen / Transition Screen with Store Logo */}
+      {/* Splash Screen / Transition Screen with Store Logo */}
       <SplashTransition
         isVisible={isSplashLoading}
         logoUrl={storeSettings?.logoUrl || '/logo.png'}
-        storeName={storeSettings?.storeName || 'الملاك الصغير'}
+        storeName={storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}
       />
 
       {/* Toast Notification */}
@@ -1769,7 +1768,7 @@ export default function App() {
       <main className={`w-full flex-1 space-y-8 sm:space-y-12 pb-10 sm:pb-12 transition-all duration-300 ${
         currentTab === 'account' && !currentUser ? 'auth-themed' : ''
       } ${
-        isSearchOpen ? 'pt-[150px] sm:pt-[172px]' : 'pt-[94px] sm:pt-[110px]'
+        isSearchOpen ? 'pt-[166px] sm:pt-[188px]' : 'pt-[108px] sm:pt-[124px]'
       }`}>
         {currentTab === 'product' && selectedProduct ? (
           <ProductDetailView
@@ -1853,7 +1852,7 @@ export default function App() {
             onGoToAdmin={() => navigateTo('admin')}
             isAdminLoggedIn={isAdminLoggedIn}
             storeSettings={storeSettings}
-            isPendingCheckout={pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true'}
+            isPendingCheckout={pendingCheckout || sessionStorage.getItem('hubaishi_pending_checkout') === 'true'}
           />
         ) : (
           <>
@@ -1878,17 +1877,17 @@ export default function App() {
                       className="flex flex-col items-center gap-1 cursor-pointer shrink-0 snap-start select-none touch-manipulation group w-16 sm:w-20"
                       title={`ستوري ${story.tag}`}
                     >
-                      <div className="story-ring-outer w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 bg-gradient-to-tr from-[#DF7E93] via-rose-300 to-amber-200 shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-300">
-                        <div className="w-full h-full rounded-full overflow-hidden border-2 border-white bg-white pointer-events-none select-none">
+                      <div className="story-ring-outer w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 bg-gradient-to-tr from-[#B45309] via-amber-400 to-yellow-200 shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-300">
+                        <div className="w-full h-full rounded-full overflow-hidden border-2 border-white bg-[#FFFBEB] p-0.5 pointer-events-none select-none flex items-center justify-center">
                           <img 
                             src={story.image} 
                             alt={story.tag} 
-                            className="w-full h-full object-cover pointer-events-none select-none" 
+                            className="w-full h-full object-contain pointer-events-none select-none" 
                             draggable="false"
                           />
                         </div>
                       </div>
-                      <span className="story-ring-label text-[11px] font-bold text-slate-700 whitespace-nowrap text-center max-w-full truncate pointer-events-none select-none group-hover:text-[#DF7E93] transition-colors">
+                      <span className="story-ring-label text-[11px] font-bold text-slate-700 whitespace-nowrap text-center max-w-full truncate pointer-events-none select-none group-hover:text-[#B45309] transition-colors">
                         {story.tag}
                       </span>
                     </div>
@@ -1900,15 +1899,15 @@ export default function App() {
             {/* LIVE TOP SEARCH RESULTS (Appears instantly right below stories when searching) */}
             {searchTerm.trim() ? (
               <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5 pt-2 animate-fadeIn">
-                <div className="bg-white rounded-3xl p-5 sm:p-8 border border-pink-200 shadow-sm space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-pink-100 pb-4">
+                <div className="bg-white rounded-3xl p-5 sm:p-8 border border-amber-200 shadow-sm space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-100 pb-4">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-2xl bg-pink-100/80 flex items-center justify-center text-[#DF7E93] shrink-0">
+                      <div className="w-10 h-10 rounded-2xl bg-amber-100/80 flex items-center justify-center text-[#B45309] shrink-0">
                         <Search className="w-5 h-5" />
                       </div>
                       <div>
                         <h2 className="text-base sm:text-xl font-black text-slate-900">
-                          نتائج البحث عن: <span className="text-[#DF7E93]">"{searchTerm}"</span>
+                          نتائج البحث عن: <span className="text-[#B45309]">"{searchTerm}"</span>
                         </h2>
                         <p className="text-xs text-slate-500 font-semibold mt-0.5">
                           تم العثور على {filteredProducts.length} منتج يطابق بحثك
@@ -1935,15 +1934,15 @@ export default function App() {
                         لم يتم العثور على أي منتج يطابق "{searchTerm}"
                       </p>
                       <p className="text-xs text-slate-500 max-w-md mx-auto">
-                        جربي البحث بكلمات أخرى أو تصفحي الهاشتاجات الأكثر طلباً في المتجر:
+                        جرب البحث بكلمات أخرى أو تصفح التصنيفات الأكثر طلباً في المتجر:
                       </p>
                       <div className="flex flex-wrap justify-center gap-2 pt-2">
-                        {['طقم استقبال', 'تطريز بالاسم', 'مهادات', 'سرير', 'مفارش', 'تفصيل ملكي'].map((sug) => (
+                        {['أحذية رجالية', 'كعب عالي', 'كوتشات', 'صنادل', 'جزمات', 'بواتي', 'طاقم هدايا', 'أحذية أطفال'].map((sug) => (
                           <button
                             key={sug}
                             type="button"
                             onClick={() => setSearchTerm(sug)}
-                            className="bg-pink-50 hover:bg-pink-100 text-[#DF7E93] text-xs font-bold px-3.5 py-1.5 rounded-full transition-all border border-pink-200"
+                            className="bg-amber-50 hover:bg-amber-100 text-[#B45309] text-xs font-bold px-3.5 py-1.5 rounded-full transition-all border border-amber-200"
                           >
                             #{sug}
                           </button>
@@ -1969,7 +1968,7 @@ export default function App() {
               </section>
             ) : (
               <>
-                {/* Dynamic Multi-Slide Hero Carousel (Inspired by Tefly & Mini Baby) */}
+                {/* Dynamic Multi-Slide Hero Carousel */}
                 <HeroCarousel
                   onExploreClick={(catId) => handleSelectCategory(catId || 'all')}
                 />
@@ -1996,33 +1995,35 @@ export default function App() {
                 {/* Elegant Lifestyle Brand Banner between section 4 and 5 */}
                 {idx === 3 && (
                   <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2">
-                    <div className="relative rounded-3xl overflow-hidden shadow-sm border border-pink-100 min-h-[200px] sm:min-h-[260px] flex items-center bg-white">
-                      <img
-                        src="https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=1200&q=80"
-                        alt="دفء الأم ونعومة البداية"
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/70 via-slate-950/35 to-transparent" />
-
-                      <div className="relative z-10 p-6 sm:p-10 max-w-lg text-white space-y-2.5 text-right">
-                        <span className="text-xs font-bold bg-[#DF7E93] text-white px-3 py-1 rounded-full shadow-xs inline-block">
-                          مجموعة المواليد الجدد
+                    <div className="relative rounded-3xl overflow-hidden shadow-sm border border-amber-200 grid grid-cols-1 md:grid-cols-12 items-center bg-gradient-to-l from-[#1C1208] via-[#2C1A0B] to-[#3B230E]">
+                      <div className="md:col-span-7 p-6 sm:p-10 text-white space-y-2.5 text-right">
+                        <span className="hero-badge text-xs font-bold bg-[#B45309] text-white px-3 py-1 rounded-full shadow-xs inline-block">
+                          عرض الثلاثية وتحطيم الأسعار حتى 50%
                         </span>
                         <h3 className="text-xl sm:text-3xl font-black leading-snug drop-shadow-sm">
-                          دفء الأم، ونعومة البداية... حكايتك مع صغيرك تبدأ هنا
+                          راحة الأجسام تبدأ من الأقدام... أناقة تُختار ولا تُقلَّد
                         </h3>
-                        <p className="text-xs sm:text-sm text-pink-50 leading-relaxed font-medium">
-                          قطع أساسية صممت بكل حب لترافق ملاكك الصغير في أيامه الأولى.
+                        <p className="text-xs sm:text-sm text-amber-50 leading-relaxed font-medium">
+                          زوروا معرض الحبيشي في إب – شارع العدين جوار مركز النمر التجاري أو اطلبوا أونلاين بتوصيل فوري لكل محافظات اليمن.
                         </p>
                         <div className="pt-2">
                           <button
                             type="button"
                             onClick={() => handleSelectCategory('all')}
-                            className="bg-white hover:bg-pink-50 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
+                            className="bg-white hover:bg-amber-50 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
                           >
-                            <span>تسوقي الآن</span>
-                            <ArrowLeft className="w-4 h-4 text-[#DF7E93]" />
+                            <span>تسوق التشكيلة الكاملة</span>
+                            <ArrowLeft className="w-4 h-4 text-[#B45309]" />
                           </button>
+                        </div>
+                      </div>
+                      <div className="md:col-span-5 p-4 flex items-center justify-center bg-white/5">
+                        <div className="w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-white p-1.5 shadow-lg">
+                          <img
+                            src="/images/banners/real-storefront.jpg"
+                            alt="معرض الحبيشي لماركات الأحذية - إب شارع العدين"
+                            className="w-full h-full object-contain rounded-xl"
+                          />
                         </div>
                       </div>
                     </div>
@@ -2033,20 +2034,20 @@ export default function App() {
       </>
     )}
 
-        {/* TRUSTED BRANDS SECTION (Matching Mini Baby "شركاؤنا") */}
+        {/* TRUSTED BRANDS SECTION ("الماركات العالمية المتوفرة") */}
         <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4">
           <div className="text-center space-y-1 mb-6">
-            <h3 className="text-base sm:text-lg font-bold text-slate-800">شركاؤنا</h3>
-            <div className="w-12 h-0.5 bg-brand-500 rounded-full mx-auto" />
+            <h3 className="text-base sm:text-lg font-bold text-slate-800">الماركات والشركاء</h3>
+            <div className="w-12 h-0.5 bg-brand-600 rounded-full mx-auto" />
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-12 opacity-85 hover:opacity-100 transition-all duration-500">
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">CHICCO</span>
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">PIGEON</span>
-            <span className="text-lg sm:text-2xl font-bold font-serif text-slate-700">Babydola</span>
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">AVENT</span>
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">MINI BABY</span>
-            <span className="text-lg sm:text-2xl font-black text-[#8F2338] tracking-wider">LITTLE ANGEL</span>
+            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">NIKE</span>
+            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">ADIDAS</span>
+            <span className="text-lg sm:text-2xl font-bold font-serif text-slate-700">Clarks</span>
+            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">TIMBERLAND</span>
+            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">ALDO</span>
+            <span className="text-lg sm:text-2xl font-black text-[#78350F] tracking-wider">AL-HUBAISHI</span>
           </div>
         </section>
 

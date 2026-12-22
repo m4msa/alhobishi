@@ -120,7 +120,7 @@ export default function UserPermissionsModal({
         {/* Header */}
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#DF7E93]/20 border border-[#DF7E93]/30 text-[#DF7E93] flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#B45309]/20 border border-[#B45309]/30 text-[#B45309] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
@@ -128,7 +128,7 @@ export default function UserPermissionsModal({
                 <h3 className="text-base sm:text-lg font-black text-white">
                   لوحة تحديد أزرار وصلاحيات الموظف
                 </h3>
-                <span className="text-[11px] bg-slate-800 text-pink-300 font-mono px-2.5 py-0.5 rounded-lg border border-slate-700 font-bold">
+                <span className="text-[11px] bg-slate-800 text-amber-300 font-mono px-2.5 py-0.5 rounded-lg border border-slate-700 font-bold">
                   {user.name}
                 </span>
               </div>
@@ -166,7 +166,7 @@ export default function UserPermissionsModal({
                     onClick={() => handleRoleChange(roleKey)}
                     className={`p-3 rounded-2xl border text-right transition-all flex flex-col justify-between cursor-pointer ${
                       isActive
-                        ? 'border-[#DF7E93] bg-pink-50/60 text-slate-900 ring-2 ring-[#DF7E93]/30 shadow-xs'
+                        ? 'border-[#B45309] bg-amber-50/60 text-slate-900 ring-2 ring-[#B45309]/30 shadow-xs'
                         : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600'
                     }`}
                   >
@@ -177,7 +177,7 @@ export default function UserPermissionsModal({
               })}
             </div>
             <p className="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex items-center gap-2">
-              <Info className="w-4 h-4 text-[#DF7E93] shrink-0" />
+              <Info className="w-4 h-4 text-[#B45309] shrink-0" />
               <span>{ROLE_PRESETS[selectedRole]?.description || 'تخصيص يدوي حر للصلاحيات'}</span>
             </p>
           </div>
@@ -186,7 +186,7 @@ export default function UserPermissionsModal({
           <div className="p-4 sm:p-5 rounded-3xl border border-slate-200/80 bg-slate-50/50 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5 text-[#DF7E93]" />
+                <Layers className="w-5 h-5 text-[#B45309]" />
                 <h4 className="text-xs font-black text-slate-900">
                   2. نطاق الأقسام والتصنيفات المسموح للموظف العمل عليها:
                 </h4>
@@ -199,7 +199,7 @@ export default function UserPermissionsModal({
                   onClick={() => setPermissions(prev => ({ ...prev, categoriesMode: 'all' }))}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     permissions.categoriesMode === 'all'
-                      ? 'bg-[#DF7E93] text-white shadow-xs'
+                      ? 'bg-[#B45309] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -210,7 +210,7 @@ export default function UserPermissionsModal({
                   onClick={() => setPermissions(prev => ({ ...prev, categoriesMode: 'custom' }))}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     permissions.categoriesMode === 'custom'
-                      ? 'bg-[#DF7E93] text-white shadow-xs'
+                      ? 'bg-[#B45309] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -252,13 +252,13 @@ export default function UserPermissionsModal({
                         onClick={() => handleToggleCategory(cat.id)}
                         className={`p-2.5 rounded-2xl border text-right flex items-center justify-between transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-pink-50 border-[#DF7E93] text-slate-900 font-bold'
+                            ? 'bg-amber-50 border-[#B45309] text-slate-900 font-bold'
                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
                         <span className="text-xs truncate">{cat.name}</span>
                         {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-[#DF7E93] shrink-0" />
+                          <CheckSquare className="w-4 h-4 text-[#B45309] shrink-0" />
                         ) : (
                           <Square className="w-4 h-4 text-slate-300 shrink-0" />
                         )}
@@ -278,7 +278,7 @@ export default function UserPermissionsModal({
           {/* 3. Categories Management Buttons (أزرار إدارة الأقسام والبنرات) */}
           <div className="space-y-3 p-4 sm:p-5 rounded-3xl border border-slate-200/80 bg-white">
             <div className="flex items-center gap-2">
-              <FolderPlus className="w-5 h-5 text-[#DF7E93]" />
+              <FolderPlus className="w-5 h-5 text-[#B45309]" />
               <label className="text-xs font-black text-slate-900 block">
                 3. أزرار إدارة الأقسام والتصنيفات والبنرات:
               </label>
@@ -567,7 +567,7 @@ export default function UserPermissionsModal({
                 </div>
               </div>
 
-              {/* canToggleCustomName: التطريز حسب الاسم */}
+              {/* canToggleCustomName: التغليف الفاخر والنقش */}
               <div 
                 onClick={() => togglePermission('canToggleCustomName')}
                 className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-start gap-3 select-none ${
@@ -583,10 +583,10 @@ export default function UserPermissionsModal({
                 </div>
                 <div>
                   <h5 className="text-xs font-black text-slate-900 flex items-center gap-1">
-                    <span>التطريز حسب الاسم (اسم المولود)</span>
-                    <Sparkles className="w-3.5 h-3.5 text-pink-600" />
+                    <span>التغليف الفاخر والنقش المخصص</span>
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                   </h5>
-                  <p className="text-[10px] text-slate-500 mt-0.5">هل يقدر يفعل أو يعطل خيار كتابة وتطريز اسم المولود.</p>
+                  <p className="text-[10px] text-slate-500 mt-0.5">هل يقدر يفعل أو يعطل خيار التغليف الفاخر والنقش أو كرت الإهداء.</p>
                 </div>
               </div>
 
@@ -595,19 +595,19 @@ export default function UserPermissionsModal({
                 onClick={() => togglePermission('canEditProductColors')}
                 className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-start gap-3 select-none ${
                   permissions.canEditProductColors
-                    ? 'border-pink-300 bg-pink-50/50'
+                    ? 'border-amber-300 bg-amber-50/50'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${
-                  permissions.canEditProductColors ? 'bg-[#DF7E93] text-white' : 'border border-slate-300'
+                  permissions.canEditProductColors ? 'bg-[#B45309] text-white' : 'border border-slate-300'
                 }`}>
                   {permissions.canEditProductColors && <Check className="w-3.5 h-3.5" />}
                 </div>
                 <div>
                   <h5 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                     <span>ألوان المنتج (الخيارات الثلاثة والربط)</span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-pink-400 to-purple-400 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 inline-block" />
                   </h5>
                   <p className="text-[10px] text-slate-500 mt-0.5">صلاحية إضافة ألوان الصنف بالأنماط الثلاثة (اسم فقط، اسم ولون، اسم وصورة) وربطها بالصور.</p>
                 </div>
@@ -664,7 +664,7 @@ export default function UserPermissionsModal({
           {/* 6. Orders, Reviews, and Management Controls (المبيعات، التقييمات، والإدارة) */}
           <div className="space-y-3 p-4 sm:p-5 rounded-3xl border border-slate-200/80 bg-white">
             <div className="flex items-center gap-2">
-              <Settings className="w-5 h-5 text-[#DF7E93]" />
+              <Settings className="w-5 h-5 text-[#B45309]" />
               <label className="text-xs font-black text-slate-900 block">
                 6. أزرار المبيعات والطلبات، التقييمات، والإدارة العامة:
               </label>
@@ -784,7 +784,7 @@ export default function UserPermissionsModal({
             <button
               type="button"
               onClick={handleSave}
-              className="flex-1 sm:flex-initial px-7 py-2.5 rounded-2xl bg-[#DF7E93] hover:bg-[#d46b82] text-white font-bold text-xs shadow-md shadow-pink-200/50 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+              className="flex-1 sm:flex-initial px-7 py-2.5 rounded-2xl bg-[#B45309] hover:bg-[#92400E] text-white font-bold text-xs shadow-md shadow-amber-200/50 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>حفظ وتطبيق الصلاحيات</span>

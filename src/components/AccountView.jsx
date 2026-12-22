@@ -13,33 +13,16 @@ import {
   safeOpenExternal 
 } from '../utils/security';
 import { ARAB_COUNTRIES_GOVERNORATES, getGovernoratesForCountry } from '../data/arabCountries';
+import { getPaymentMethodLabel } from '../utils/orderCalculations';
 
 const SAUDI_CITIES = [
-  'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 
-  'الدمام', 'الخبر', 'الظهران', 'الأحساء', 
-  'الطائف', 'القصيم (بريدة/عنيزة)', 'تبوك', 'أبها', 
-  'خميس مشيط', 'جازان', 'نجران', 'حائل', 'الجبيل', 'ينبع', 'مدينة أخرى'
+  'صنعاء', 'عدن', 'تعز', 'إب',
+  'الحديدة', 'حضرموت (المكلا)', 'سيئون', 'ذمار',
+  'مأرب', 'شبوة', 'لحج', 'أبين',
+  'الضالع', 'البيضاء', 'حجة', 'صعدة', 'عمران', 'صنعاء', 'جدة', 'مدينة أخرى'
 ];
 
-const REGISTER_DRAFT_KEY = 'angel_register_draft_v1';
-
-const formatShortNationalAddress = (raw) => {
-  const normalized = String(raw || '')
-    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-    .toUpperCase();
-  let letters = '';
-  let digits = '';
-  for (const ch of normalized) {
-    if (letters.length < 4) {
-      if (/[A-Z]/.test(ch)) letters += ch;
-    } else if (digits.length < 4) {
-      if (/[0-9]/.test(ch)) digits += ch;
-    }
-  }
-  return letters + digits;
-};
-
-const isValidShortNationalAddress = (val) => /^[A-Z]{4}[0-9]{4}$/.test(String(val || '').trim());
+const REGISTER_DRAFT_KEY = 'hubaishi_register_draft_v1';
 
 const COMMON_EMAIL_DOMAIN_TYPOS = {
   'gmai.csom': 'gmail.com',
@@ -117,18 +100,18 @@ export default function AccountView({
     const draft = loadRegisterDraft();
     if (draft?.registerData) {
       return {
-        country: draft.registerData.country || 'السعودية',
+        country: draft.registerData.country || 'اليمن',
         district: draft.registerData.district || '',
         ...draft.registerData,
-        address: formatShortNationalAddress(draft.registerData.address)
+        address: sanitizeString(draft.registerData.address || '', 200)
       };
     }
     return {
       name: '',
       phone: '',
       email: '',
-      country: 'السعودية',
-      city: 'الرياض',
+      country: 'اليمن',
+      city: 'صنعاء',
       district: '',
       address: '',
       deliveryNotes: '',
@@ -241,8 +224,8 @@ export default function AccountView({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
     email: currentUser?.email || '',
-    country: currentUser?.country || 'السعودية',
-    city: currentUser?.city || 'الرياض',
+    country: currentUser?.country || 'اليمن',
+    city: currentUser?.city || 'صنعاء',
     district: currentUser?.district || '',
     address: currentUser?.address || '',
     deliveryNotes: currentUser?.deliveryNotes || ''
@@ -265,8 +248,8 @@ export default function AccountView({
         name: currentUser.name || '',
         phone: currentUser.phone || '',
         email: currentUser.email || '',
-        country: currentUser.country || 'السعودية',
-        city: currentUser.city || 'الرياض',
+        country: currentUser.country || 'اليمن',
+        city: currentUser.city || 'صنعاء',
         district: currentUser.district || '',
         address: currentUser.address || '',
         deliveryNotes: currentUser.deliveryNotes || ''
@@ -310,29 +293,21 @@ export default function AccountView({
     const cleanName = sanitizeString(registerData.name, 80);
     const cleanPhone = sanitizeString(registerData.phone, 20);
     const cleanEmail = sanitizeString(registerData.email, 100);
-    const cleanCountry = sanitizeString(registerData.country, 50) || 'السعودية';
+    const cleanCountry = sanitizeString(registerData.country, 50) || 'اليمن';
     const cleanCity = sanitizeString(registerData.city, 50);
     const cleanDistrict = sanitizeString(registerData.district, 80);
-    const cleanAddress = formatShortNationalAddress(registerData.address);
+    const cleanAddress = [cleanCity, cleanDistrict].filter(Boolean).join(' - ');
     const cleanNotes = sanitizeString(registerData.deliveryNotes, 200);
     const cleanPass = sanitizeString(registerData.password, 64);
     const cleanConfirm = sanitizeString(registerData.confirmPassword, 64);
-
-    const hasValidShortAddr = isValidShortNationalAddress(cleanAddress);
-    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
 
     if (!cleanName || !cleanPhone) {
       setRegisterError('يرجى ملء الاسم ورقم الجوال المطلوبين');
       return;
     }
 
-    if (cleanAddress && !hasValidShortAddr) {
-      setRegisterError('يرجى إكمال العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282) أو مسحه والاكتفاء بالمحافظة والحي');
-      return;
-    }
-
-    if (!hasValidShortAddr && !hasManualLoc) {
-      setRegisterError('يرجى تحديد (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282)');
+    if (!cleanCity || !cleanDistrict) {
+      setRegisterError('يرجى تحديد المحافظة والحي للتوصيل');
       return;
     }
 
@@ -408,7 +383,7 @@ export default function AccountView({
         phone: cleanPhone,
         email: cleanEmail,
         country: cleanCountry,
-        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'الرياض',
+        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'صنعاء',
         district: cleanDistrict,
         address: cleanAddress,
         deliveryNotes: cleanNotes,
@@ -474,27 +449,19 @@ export default function AccountView({
     const cleanName = sanitizeString(profileForm.name, 80);
     const cleanPhone = sanitizeString(profileForm.phone, 20);
     const cleanEmail = sanitizeString(profileForm.email, 100);
-    const cleanCountry = sanitizeString(profileForm.country, 50) || 'السعودية';
+    const cleanCountry = sanitizeString(profileForm.country, 50) || 'اليمن';
     const cleanCity = sanitizeString(profileForm.city, 50);
     const cleanDistrict = sanitizeString(profileForm.district, 80);
-    const cleanAddress = formatShortNationalAddress(profileForm.address);
+    const cleanAddress = sanitizeString(profileForm.address, 200) || [cleanCity, cleanDistrict].filter(Boolean).join(' - ');
     const cleanNotes = sanitizeString(profileForm.deliveryNotes, 200);
-
-    const hasValidShortAddr = isValidShortNationalAddress(cleanAddress);
-    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
 
     if (!cleanName || !cleanPhone) {
       setProfileErrorMsg('يرجى ملء الاسم ورقم الهاتف بشكل صحيح.');
       return;
     }
 
-    if (cleanAddress && !hasValidShortAddr) {
-      setProfileErrorMsg('يرجى إكمال العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282) أو مسحه والاكتفاء بالمحافظة والحي.');
-      return;
-    }
-
-    if (!hasValidShortAddr && !hasManualLoc) {
-      setProfileErrorMsg('يرجى إدخال (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282).');
+    if (!cleanCity || !cleanDistrict) {
+      setProfileErrorMsg('يرجى إدخال المحافظة والحي للتوصيل.');
       return;
     }
 
@@ -514,7 +481,7 @@ export default function AccountView({
         phone: cleanPhone,
         email: cleanEmail,
         country: cleanCountry,
-        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'الرياض',
+        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'صنعاء',
         district: cleanDistrict,
         address: cleanAddress,
         deliveryNotes: cleanNotes
@@ -557,19 +524,19 @@ export default function AccountView({
   // Quick WhatsApp tracking launcher with safe URI encoding and noopener
   const openWhatsAppTracking = (order) => {
     if (!order) return;
-    const whatsappNum = storeSettings?.whatsappNumber || '967775302137';
-    const storeName = storeSettings?.storeName || 'الملاك الصغير';
+    const whatsappNum = storeSettings?.whatsappNumber || '967777711082';
+    const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
     const customerName = order.customer?.name || currentUser?.name || 'عميل المتجر';
     const orderId = order.id || 'N/A';
     const orderTotal = order.total || 0;
 
-    const messageText = `مرحباً متجر ${storeName}،\nأنا العميل: *${customerName}*\nأود الاستفسار عن حالة طلبي رقم: *${orderId}*\nالإجمالي: ${orderTotal} ر.س.`;
+    const messageText = `مرحباً متجر ${storeName}،\nأنا العميل: *${customerName}*\nأود الاستفسار عن حالة طلبي رقم: *${orderId}*\nالإجمالي: ${orderTotal} ر.ي.`;
     const waUrl = buildWhatsAppUrl(whatsappNum, messageText);
     safeOpenExternal(waUrl);
   };
 
   const fallbackProductImage =
-    'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=400&q=80';
+    '/images/shoes/real-mens-rolang-camel.jpg';
 
   // =========================================================================
   // VIEW 1: GUEST AUTHENTICATION (Login / Register Tabs)
@@ -589,9 +556,9 @@ export default function AccountView({
           </button>
         </div>
 
-        <div className="bg-white rounded-3xl p-5 sm:p-10 border border-pink-200/80 shadow-md space-y-5">
+        <div className="bg-white rounded-3xl p-5 sm:p-10 border border-amber-200/80 shadow-md space-y-5">
           {/* Prominent Top Tab Switcher (تسجيل الدخول / إنشاء حساب جديد) */}
-          <div className="flex gap-2 bg-pink-50/70 border-2 border-pink-200/80 p-1.5 rounded-2xl shadow-xs">
+          <div className="flex gap-2 bg-amber-50/70 border-2 border-amber-200/80 p-1.5 rounded-2xl shadow-xs">
             <button
               type="button"
               onClick={() => {
@@ -600,8 +567,8 @@ export default function AccountView({
               }}
               className={`flex-1 py-3.5 px-3 text-xs sm:text-sm font-black rounded-xl transition-all ${
                 authMode === 'login'
-                  ? 'bg-gradient-to-r from-[#DF7E93] to-pink-500 text-white shadow-md'
-                  : 'bg-white text-slate-800 border border-slate-200 hover:border-[#DF7E93] shadow-xs'
+                  ? 'bg-gradient-to-r from-[#B45309] to-amber-500 text-white shadow-md'
+                  : 'bg-white text-slate-800 border border-slate-200 hover:border-[#B45309] shadow-xs'
               }`}
             >
               تسجيل الدخول
@@ -614,8 +581,8 @@ export default function AccountView({
               }}
               className={`flex-1 py-3.5 px-3 text-xs sm:text-sm font-black rounded-xl transition-all ${
                 authMode === 'register'
-                  ? 'bg-gradient-to-r from-[#DF7E93] to-pink-500 text-white shadow-md'
-                  : 'bg-white text-slate-800 border border-slate-200 hover:border-[#DF7E93] shadow-xs'
+                  ? 'bg-gradient-to-r from-[#B45309] to-amber-500 text-white shadow-md'
+                  : 'bg-white text-slate-800 border border-slate-200 hover:border-[#B45309] shadow-xs'
               }`}
             >
               إنشاء حساب جديد
@@ -624,11 +591,11 @@ export default function AccountView({
 
           {/* Header Branding */}
           <div className="text-center space-y-2">
-            <div className="w-16 h-16 mx-auto rounded-3xl bg-pink-100/70 text-[#DF7E93] flex items-center justify-center shadow-inner">
+            <div className="w-16 h-16 mx-auto rounded-3xl bg-amber-100/70 text-[#B45309] flex items-center justify-center shadow-inner">
               <User className="w-8 h-8" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-              حسابي في {storeSettings?.storeName || 'الملاك الصغير'}
+              حسابي في {storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
               سجلي دخولك أو أنشئي حسابك الفاخر لحفظ بيانات التوصيل، متابعة حالة طلباتك، وسرعة الشراء بضغطة زر.
@@ -637,7 +604,7 @@ export default function AccountView({
 
           {/* Pending Checkout Notice */}
           {isPendingCheckout && (
-            <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-pink-50 border border-emerald-200/90 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs text-right animate-fadeIn">
+            <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-amber-50 border border-emerald-200/90 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs text-right animate-fadeIn">
               <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
                 <ShoppingBag className="w-5 h-5" />
               </div>
@@ -683,7 +650,7 @@ export default function AccountView({
                     placeholder="مثال: 0551234567 أو name@example.com"
                     value={loginIdentifier}
                     onChange={(e) => setLoginIdentifier(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-3 pl-10 pr-4 text-xs font-bold outline-none transition-all text-right"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-3 pl-10 pr-4 text-xs font-bold outline-none transition-all text-right"
                   />
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
                 </div>
@@ -703,7 +670,7 @@ export default function AccountView({
                     placeholder="••••••••"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-3 pl-10 pr-10 text-xs font-bold outline-none transition-all text-right"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-3 pl-10 pr-10 text-xs font-bold outline-none transition-all text-right"
                   />
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
                   <button
@@ -728,7 +695,7 @@ export default function AccountView({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d36b82] hover:to-pink-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
+                className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
               >
                 <span>{isSubmitting ? 'جاري التحقق...' : 'تسجيل الدخول إلى حسابي'}</span>
                 <ChevronLeft className="w-4 h-4" />
@@ -753,9 +720,9 @@ export default function AccountView({
 
               {authProviders?.emailOtpEnabled && registerStep === 'otp' ? (
                 /* STEP 2: Dedicated Email OTP Verification View */
-                <div className="bg-pink-50/70 border border-pink-200/80 rounded-3xl p-5 sm:p-6 space-y-4 animate-fadeIn">
+                <div className="bg-amber-50/70 border border-amber-200/80 rounded-3xl p-5 sm:p-6 space-y-4 animate-fadeIn">
                   <div className="text-center space-y-1.5">
-                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#DF7E93] text-white flex items-center justify-center shadow-sm">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#B45309] text-white flex items-center justify-center shadow-sm">
                       <KeyRound className="w-6 h-6" />
                     </div>
                     <h3 className="text-base sm:text-lg font-black text-slate-900">تأكيد البريد الإلكتروني</h3>
@@ -781,7 +748,7 @@ export default function AccountView({
                         otpCode: e.target.value.replace(/[^0-9]/g, '').slice(0, 6)
                       })
                     }
-                    className="w-full bg-white border-2 border-pink-200 focus:border-[#DF7E93] rounded-2xl py-3.5 px-4 text-center text-xl font-black tracking-[0.45em] outline-none font-mono"
+                    className="w-full bg-white border-2 border-amber-200 focus:border-[#B45309] rounded-2xl py-3.5 px-4 text-center text-xl font-black tracking-[0.45em] outline-none font-mono"
                   />
 
                   {otpStatusMsg && (
@@ -801,7 +768,7 @@ export default function AccountView({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d36b82] hover:to-pink-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
+                    className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
                   >
                     <Check className="w-4 h-4" />
                     <span>{isSubmitting ? 'جاري التحقق وإنشاء الحساب...' : 'تأكيد الرمز والدخول للمتجر'}</span>
@@ -824,7 +791,7 @@ export default function AccountView({
                       type="button"
                       onClick={handleRequestEmailOtp}
                       disabled={otpSending || otpCooldown > 0}
-                      className="text-xs font-bold text-[#DF7E93] disabled:opacity-50"
+                      className="text-xs font-bold text-[#B45309] disabled:opacity-50"
                     >
                       {otpSending
                         ? 'جاري الإرسال...'
@@ -848,10 +815,10 @@ export default function AccountView({
                     type="text"
                     required
                     maxLength={80}
-                    placeholder="مثال: سارة أحمد الخالدي"
+                    placeholder="مثال: هيثم أحمد الحميري"
                     value={registerData.name}
                     onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
                   />
                 </div>
 
@@ -868,7 +835,7 @@ export default function AccountView({
                     placeholder="مثال: 0551234567"
                     value={registerData.phone}
                     onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
                     dir="ltr"
                   />
                 </div>
@@ -900,7 +867,7 @@ export default function AccountView({
                       setOtpCooldown(0);
                     }
                   }}
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
                   dir="ltr"
                 />
               </div>
@@ -918,7 +885,7 @@ export default function AccountView({
                       placeholder="••••••••"
                       value={registerData.password}
                       onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 pr-10 text-xs font-bold outline-none"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 pr-10 text-xs font-bold outline-none"
                     />
                     <button
                       type="button"
@@ -941,25 +908,24 @@ export default function AccountView({
                     placeholder="••••••••"
                     value={registerData.confirmPassword}
                     onChange={(e) => setRegisterData({ ...registerData, confirmPassword: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
                   />
                 </div>
               </div>
 
-              {/* Location & Short National Address (OR rule, 100% theme-aware) */}
+              {/* Location Details (Country, Governorate, District — no National ID/Code) */}
               {(() => {
-                const hasValidShortAddr = isValidShortNationalAddress(registerData.address);
                 const hasManualLoc = Boolean(registerData.city && registerData.district.trim());
                 const govList = getGovernoratesForCountry(registerData.country);
 
                 return (
-                  <div className="bg-pink-50/40 border border-pink-200/80 rounded-2xl p-4 space-y-3.5">
+                  <div className="bg-amber-50/40 border border-amber-200/80 rounded-2xl p-4 space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                        <MapPin className="w-4 h-4 text-[#DF7E93]" />
-                        <span>عنوان التوصيل (المحافظة والحي، أو العنوان الوطني المختصر)</span>
+                        <MapPin className="w-4 h-4 text-[#B45309]" />
+                        <span>عنوان التوصيل (الدولة، المحافظة والحي)</span>
                       </h4>
-                      {(hasValidShortAddr || hasManualLoc) && (
+                      {hasManualLoc && (
                         <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                           مكتمل ✓
                         </span>
@@ -984,7 +950,7 @@ export default function AccountView({
                               city: nextGovs[0] || ''
                             });
                           }}
-                          className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                          className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
                         >
                           {ARAB_COUNTRIES_GOVERNORATES.map((c) => (
                             <option key={c.code} value={c.name}>{c.name}</option>
@@ -995,14 +961,14 @@ export default function AccountView({
                       {/* Governorate / City */}
                       <div className="space-y-1.5">
                         <label htmlFor="reg-city" className="block text-[11px] font-bold text-slate-700">
-                          المحافظة / المدينة {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                          المحافظة / المدينة *
                         </label>
                         <select
                           id="reg-city"
-                          required={!hasValidShortAddr}
+                          required
                           value={registerData.city}
                           onChange={(e) => setRegisterData({ ...registerData, city: e.target.value })}
-                          className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                          className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
                         >
                           {govList.map((g) => (
                             <option key={g} value={g}>{g}</option>
@@ -1013,51 +979,19 @@ export default function AccountView({
                       {/* District */}
                       <div className="space-y-1.5">
                         <label htmlFor="reg-district" className="block text-[11px] font-bold text-slate-700">
-                          الحي {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                          الحي / المنطقة *
                         </label>
                         <input
                           id="reg-district"
                           type="text"
-                          required={!hasValidShortAddr}
+                          required
                           maxLength={80}
-                          placeholder="مثال: حي الياسمين"
+                          placeholder="مثال: شارع العدين"
                           value={registerData.district}
                           onChange={(e) => setRegisterData({ ...registerData, district: e.target.value })}
-                          className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                          className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
                         />
                       </div>
-                    </div>
-
-                    <div className="relative flex items-center justify-center py-0.5">
-                      <div className="border-t border-pink-200/80 w-full" />
-                      <span className="bg-pink-50 px-3 text-[11px] font-black text-[#DF7E93] shrink-0 rounded-full">
-                        أو العنوان الوطني المختصر
-                      </span>
-                      <div className="border-t border-pink-200/80 w-full" />
-                    </div>
-
-                    {/* Short National Address (SPL: 4 Uppercase English Letters + 4 Digits) */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="reg-address" className="text-[11px] font-bold text-slate-700">
-                          العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام) {hasManualLoc ? <span className="text-slate-400">(اختياري)</span> : '*'}
-                        </label>
-                        <span className="text-[11px] font-mono font-bold text-slate-500" dir="ltr">
-                          {registerData.address.length}/8
-                        </span>
-                      </div>
-                      <input
-                        id="reg-address"
-                        type="text"
-                        required={!hasManualLoc}
-                        minLength={hasManualLoc && !registerData.address ? undefined : 8}
-                        maxLength={8}
-                        dir="ltr"
-                        placeholder="EDGA4282"
-                        value={registerData.address}
-                        onChange={(e) => setRegisterData({ ...registerData, address: formatShortNationalAddress(e.target.value) })}
-                        className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-4 text-center text-sm font-black tracking-[0.25em] uppercase font-mono outline-none"
-                      />
                     </div>
                   </div>
                 );
@@ -1073,7 +1007,7 @@ export default function AccountView({
               <button
                 type="submit"
                 disabled={isSubmitting || otpSending}
-                className="w-full bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d36b82] hover:to-pink-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
+                className="w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
                 <span>
@@ -1101,9 +1035,9 @@ export default function AccountView({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-fadeIn">
       {/* 1. Header Card: Welcome, User Avatar, and Navigation */}
-      <div className="bg-white rounded-3xl p-5 sm:p-8 border border-pink-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+      <div className="bg-white rounded-3xl p-5 sm:p-8 border border-amber-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-5">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-[#DF7E93] to-pink-400 text-white flex items-center justify-center font-black text-2xl shadow-md shrink-0">
+          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-[#B45309] to-amber-500 text-white flex items-center justify-center font-black text-2xl shadow-md shrink-0">
             {currentUser.name ? currentUser.name.charAt(0) : 'م'}
           </div>
           <div className="space-y-1">
@@ -1117,8 +1051,8 @@ export default function AccountView({
                   <span>مدير المتجر</span>
                 </span>
               ) : (
-                <span className="bg-pink-100 text-pink-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-[#DF7E93]" />
+                <span className="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-[#B45309]" />
                   <span>عميل مميز</span>
                 </span>
               )}
@@ -1129,7 +1063,7 @@ export default function AccountView({
             </p>
             <p className="text-xs text-slate-400">
               موقع التوصيل:{' '}
-              <span className="font-bold text-slate-600">{currentUser.city || 'الرياض'}</span> -{' '}
+              <span className="font-bold text-slate-600">{currentUser.city || 'صنعاء'}</span> -{' '}
               {currentUser.address || 'العنوان غير مسجل'}
             </p>
           </div>
@@ -1170,13 +1104,13 @@ export default function AccountView({
       </div>
 
       {/* 2. Dashboard Segmented Tabs */}
-      <div className="bg-white p-2 rounded-2xl border border-pink-100 shadow-2xs flex items-center gap-2">
+      <div className="bg-white p-2 rounded-2xl border border-amber-100 shadow-2xs flex items-center gap-2">
         <button
           type="button"
           onClick={() => setActiveTab('orders')}
           className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
             activeTab === 'orders'
-              ? 'bg-[#DF7E93] text-white shadow-xs'
+              ? 'bg-[#B45309] text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
@@ -1189,7 +1123,7 @@ export default function AccountView({
           onClick={() => setActiveTab('profile')}
           className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
             activeTab === 'profile'
-              ? 'bg-[#DF7E93] text-white shadow-xs'
+              ? 'bg-[#B45309] text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
@@ -1202,7 +1136,7 @@ export default function AccountView({
           onClick={() => setActiveTab('wishlist')}
           className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
             activeTab === 'wishlist'
-              ? 'bg-[#DF7E93] text-white shadow-xs'
+              ? 'bg-[#B45309] text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
@@ -1217,8 +1151,8 @@ export default function AccountView({
       {activeTab === 'orders' && (
         <div className="space-y-4">
           {userOrders.length === 0 ? (
-            <div className="bg-white rounded-3xl p-12 text-center border border-pink-100 space-y-4">
-              <div className="w-16 h-16 mx-auto rounded-3xl bg-pink-50 text-[#DF7E93] flex items-center justify-center">
+            <div className="bg-white rounded-3xl p-12 text-center border border-amber-100 space-y-4">
+              <div className="w-16 h-16 mx-auto rounded-3xl bg-amber-50 text-[#B45309] flex items-center justify-center">
                 <ShoppingBag className="w-8 h-8" />
               </div>
               <div className="space-y-1">
@@ -1230,7 +1164,7 @@ export default function AccountView({
               <button
                 type="button"
                 onClick={onNavigateHome}
-                className="bg-[#DF7E93] hover:bg-[#d56b82] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm transition-all"
+                className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm transition-all"
               >
                 تصفح المنتجات وبدء أول طلب
               </button>
@@ -1247,7 +1181,7 @@ export default function AccountView({
                 };
 
                 return (
-                  <div key={order.id} className="bg-white rounded-3xl p-5 sm:p-6 border border-pink-100/90 shadow-xs space-y-4">
+                  <div key={order.id} className="bg-white rounded-3xl p-5 sm:p-6 border border-amber-100/90 shadow-xs space-y-4">
                     {/* Order Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                       <div>
@@ -1288,13 +1222,13 @@ export default function AccountView({
                               {it.selectedColor && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">اللون: {it.selectedColor}</span>}
                               {it.customBabyName && (
                                 <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-md font-black">
-                                  تطريز اسم: "{it.customBabyName}"
+                                  تخصيص: "{it.customBabyName}"
                                 </span>
                               )}
                             </div>
                           </div>
                           <div className="text-left shrink-0">
-                            <span className="font-bold text-slate-900 text-xs">{it.price} ر.س</span>
+                            <span className="font-bold text-slate-900 text-xs">{it.price} ر.ي</span>
                             <span className="block text-[10px] text-slate-400">الكمية: {it.quantity || 1}</span>
                           </div>
                         </div>
@@ -1305,20 +1239,28 @@ export default function AccountView({
                     <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-600 gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-slate-500">
                         <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span>التوصيل إلى: {order.customer?.city || 'الرياض'} - {order.customer?.address || 'العنوان المسجل'}</span>
+                        <span>التوصيل إلى: {order.customer?.city || 'صنعاء'} - {order.customer?.address || 'العنوان المسجل'}</span>
+                        <span className="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                          الدفع: {getPaymentMethodLabel(order.customer?.paymentMethod)}
+                        </span>
+                        {order.customer?.paymentReference && (
+                          <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" dir="ltr">
+                            مرجع: {order.customer.paymentReference}
+                          </span>
+                        )}
                         {order.shippingPendingApproval && !order.shippingApprovedByAdmin ? (
                           <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-black">
-                            رسوم التوصيل: بانتظار موافقة وتحديد الإدارة
+                            رسوم التوصيل: عند الاستلام
                           </span>
                         ) : (
                           <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                            رسوم التوصيل: {order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost ?? 0} ر.س`}
+                            رسوم التوصيل: {order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost ?? 0} ر.ي`}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-3 font-bold text-slate-800">
                         <span>الإجمالي النهائي:</span>
-                        <span className="text-base font-black text-[#DF7E93]">{order.total || 0} ر.س</span>
+                        <span className="text-base font-black text-[#B45309]">{order.total || 0} ر.ي</span>
                       </div>
                     </div>
                   </div>
@@ -1333,7 +1275,7 @@ export default function AccountView({
       {/* SUB-TAB 2: 📍 PROFILE & ADDRESS (بياناتي وموقع التوصيل) */}
       {/* ========================================================= */}
       {activeTab === 'profile' && (
-        <form onSubmit={handleProfileSave} className="bg-white rounded-3xl p-6 sm:p-8 border border-pink-100 shadow-xs space-y-5">
+        <form onSubmit={handleProfileSave} className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-100 shadow-xs space-y-5">
           <div>
             <h3 className="text-lg font-black text-slate-900">بياناتي الشخصية وموقع التوصيل</h3>
             <p className="text-xs text-slate-500">
@@ -1365,7 +1307,7 @@ export default function AccountView({
                 maxLength={80}
                 value={profileForm.name}
                 onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
+                className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
               />
             </div>
 
@@ -1378,7 +1320,7 @@ export default function AccountView({
                 maxLength={20}
                 value={profileForm.phone}
                 onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+                className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
                 dir="ltr"
               />
             </div>
@@ -1392,24 +1334,23 @@ export default function AccountView({
               maxLength={100}
               value={profileForm.email}
               onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+              className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
               dir="ltr"
             />
           </div>
 
           {(() => {
-            const hasValidShortAddr = isValidShortNationalAddress(profileForm.address);
             const hasManualLoc = Boolean(profileForm.city && profileForm.district.trim());
             const govList = getGovernoratesForCountry(profileForm.country);
 
             return (
-              <div className="bg-pink-50/40 border border-pink-200/80 rounded-2xl p-4 space-y-3.5">
+              <div className="bg-amber-50/40 border border-amber-200/80 rounded-2xl p-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-[#DF7E93]" />
-                    <span>عنوان التوصيل (المحافظة والحي، أو العنوان الوطني المختصر)</span>
+                    <MapPin className="w-4 h-4 text-[#B45309]" />
+                    <span>عنوان التوصيل (الدولة، المحافظة والحي)</span>
                   </h4>
-                  {(hasValidShortAddr || hasManualLoc) && (
+                  {hasManualLoc && (
                     <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                       مكتمل ✓
                     </span>
@@ -1431,7 +1372,7 @@ export default function AccountView({
                           city: nextGovs[0] || ''
                         });
                       }}
-                      className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                      className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
                     >
                       {ARAB_COUNTRIES_GOVERNORATES.map((c) => (
                         <option key={c.code} value={c.name}>{c.name}</option>
@@ -1441,14 +1382,14 @@ export default function AccountView({
 
                   <div className="space-y-1.5">
                     <label htmlFor="prof-city" className="block text-[11px] font-bold text-slate-700">
-                      المحافظة / المدينة {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                      المحافظة / المدينة *
                     </label>
                     <select
                       id="prof-city"
-                      required={!hasValidShortAddr}
+                      required
                       value={profileForm.city}
                       onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
-                      className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                      className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
                     >
                       {govList.map((g) => (
                         <option key={g} value={g}>{g}</option>
@@ -1458,49 +1399,33 @@ export default function AccountView({
 
                   <div className="space-y-1.5">
                     <label htmlFor="prof-district" className="block text-[11px] font-bold text-slate-700">
-                      الحي {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                      الحي / المنطقة *
                     </label>
                     <input
                       id="prof-district"
                       type="text"
-                      required={!hasValidShortAddr}
+                      required
                       maxLength={80}
-                      placeholder="مثال: حي الياسمين"
+                      placeholder="مثال: شارع العدين"
                       value={profileForm.district}
                       onChange={(e) => setProfileForm({ ...profileForm, district: e.target.value })}
-                      className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                      className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="relative flex items-center justify-center py-0.5">
-                  <div className="border-t border-pink-200/80 w-full" />
-                  <span className="bg-pink-50 px-3 text-[11px] font-black text-[#DF7E93] shrink-0 rounded-full">
-                    أو العنوان الوطني المختصر
-                  </span>
-                  <div className="border-t border-pink-200/80 w-full" />
-                </div>
-
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="prof-address" className="text-[11px] font-bold text-slate-700">
-                      العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام) {hasManualLoc ? <span className="text-slate-400">(اختياري)</span> : '*'}
-                    </label>
-                    <span className="text-[11px] font-mono font-bold text-slate-500" dir="ltr">
-                      {formatShortNationalAddress(profileForm.address).length}/8
-                    </span>
-                  </div>
+                  <label htmlFor="prof-address" className="text-[11px] font-bold text-slate-700">
+                    العنوان التفصيلي / أقرب معلم (اختياري)
+                  </label>
                   <input
                     id="prof-address"
                     type="text"
-                    required={!hasManualLoc}
-                    minLength={hasManualLoc && !profileForm.address ? undefined : 8}
-                    maxLength={8}
-                    dir="ltr"
-                    placeholder="EDGA4282"
-                    value={formatShortNationalAddress(profileForm.address)}
-                    onChange={(e) => setProfileForm({ ...profileForm, address: formatShortNationalAddress(e.target.value) })}
-                    className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-4 text-center text-sm font-black tracking-[0.25em] uppercase font-mono outline-none"
+                    maxLength={200}
+                    placeholder="مثال: جوار مركز النمر التجاري"
+                    value={profileForm.address}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                    className="w-full bg-white border border-slate-200 focus:border-[#B45309] rounded-xl py-2.5 px-3.5 text-xs font-bold outline-none"
                   />
                 </div>
               </div>
@@ -1518,14 +1443,14 @@ export default function AccountView({
               placeholder="مثال: يرجى الاتصال قبل الوصول بنصف ساعة"
               value={profileForm.deliveryNotes}
               onChange={(e) => setProfileForm({ ...profileForm, deliveryNotes: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-medium outline-none"
+              className="w-full bg-slate-50 border border-slate-200 focus:border-[#B45309] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-medium outline-none"
             />
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex justify-end">
             <button
               type="submit"
-              className="bg-[#DF7E93] hover:bg-[#d56b82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-sm transition-all hover:scale-105 active:scale-95"
+              className="bg-[#B45309] hover:bg-[#92400E] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-sm transition-all hover:scale-105 active:scale-95"
             >
               <Save className="w-4 h-4" />
               <span>حفظ التعديلات وتحديث موقعي</span>
@@ -1540,16 +1465,16 @@ export default function AccountView({
       {activeTab === 'wishlist' && (
         <div className="space-y-4">
           {favoriteProducts.length === 0 ? (
-            <div className="bg-white rounded-3xl p-12 text-center border border-pink-100 space-y-3">
+            <div className="bg-white rounded-3xl p-12 text-center border border-amber-100 space-y-3">
               <Heart className="w-12 h-12 text-rose-300 mx-auto" />
               <h3 className="text-base font-bold text-slate-800">قائمة المفضلة فارغة حالياً</h3>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                أضيفي القطع التي تعجبك أثناء التصفح للرجوع إليها في أي وقت.
+                أضف الأحذية والمنتجات التي تعجبك أثناء التصفح للرجوع إليها في أي وقت.
               </p>
               <button
                 type="button"
                 onClick={onNavigateHome}
-                className="bg-[#DF7E93] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm hover:bg-[#d56b82] transition-colors"
+                className="bg-[#B45309] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-sm hover:bg-[#92400E] transition-colors"
               >
                 تصفح المنتجات
               </button>
@@ -1557,7 +1482,7 @@ export default function AccountView({
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
               {favoriteProducts.map((prod) => (
-                <div key={prod.id} className="bg-white rounded-3xl p-3 border border-pink-100 shadow-xs flex flex-col justify-between space-y-2">
+                <div key={prod.id} className="bg-white rounded-3xl p-3 border border-amber-100 shadow-xs flex flex-col justify-between space-y-2">
                   <div 
                     onClick={() => typeof onOpenProduct === 'function' && onOpenProduct(prod)}
                     className="cursor-pointer"
@@ -1568,12 +1493,12 @@ export default function AccountView({
                       className="w-full h-36 object-cover rounded-2xl border border-slate-100" 
                     />
                     <h4 className="font-bold text-slate-900 text-xs mt-2 line-clamp-2">{prod.name}</h4>
-                    <span className="font-black text-[#DF7E93] text-xs mt-1 block">{prod.price} ر.س</span>
+                    <span className="font-black text-[#B45309] text-xs mt-1 block">{prod.price} ر.ي</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => typeof onAddToCart === 'function' && onAddToCart(prod)}
-                    className="w-full bg-pink-50 hover:bg-[#DF7E93] hover:text-white text-[#DF7E93] font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"
+                    className="w-full bg-amber-50 hover:bg-[#B45309] hover:text-white text-[#B45309] font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
                     <span>إضافة للسلة</span>

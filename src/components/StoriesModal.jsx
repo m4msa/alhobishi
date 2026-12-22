@@ -1,46 +1,46 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Sparkles, ArrowLeft } from 'lucide-react';
+import { X, Sparkles, ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 
 const defaultStoriesList = [
   {
-    id: 'custom-embroidery',
-    title: 'تفصيل حسب الطلب',
-    subtitle: 'أطقم استقبال ومهادات ملكية مع تطريز اسم المولود بأرقى الخيوط الحريرية والذهبية مجاناً',
-    tag: 'تفصيل حسب الطلب',
-    image: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80',
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    actionText: 'تسوقي تفصيل حسب الطلب',
-    categoryId: 'custom-embroidery'
+    id: 'mens-shoes',
+    title: 'قسم الرجالي — أحذية POOLOO وRolang',
+    subtitle: 'أحذية ولوفرز وجزمات رجالية من الجلد الطبيعي الفاخر وألوان متعددة من معرض إب – شارع العدين',
+    tag: 'أحذية رجالية',
+    image: '/images/shoes/real-mens-rolang-camel.jpg',
+    video: '/videos/fb-mens-comeback.mp4',
+    actionText: 'تسوق الأحذية الرجالية',
+    categoryId: 'mens-shoes'
   },
   {
-    id: 'strollers-cribs',
-    title: 'سرائر وعربات الأطفال',
-    subtitle: 'سرائر أطفال هزازة، عربات مدمجة وسلال موسى مريحة لنوم هادئ وعميق لصغيرك',
-    tag: 'سرائر وعربات الأطفال',
-    image: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=800&q=80',
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    actionText: 'تسوقي قسم سرائر الأطفال',
-    categoryId: 'strollers-cribs'
+    id: 'womens-shoes',
+    title: 'كعوب ZARA وJimmy Choo وMANGO',
+    subtitle: 'تشكيلة دانتيل وتطريز عالمي وطقومات حقائب Chrisbella وMango بتفاصيل ملكية ساحرة',
+    tag: 'كعب وأحذية نسائية',
+    image: '/images/shoes/real-womens-jimmy-ivory-gold.jpg',
+    video: '/videos/fb-womens-offer.mp4',
+    actionText: 'تسوق الأحذية النسائية والكعب',
+    categoryId: 'womens-shoes'
   },
   {
-    id: 'play-mats',
-    title: 'مفارش اللعب والمهادات',
-    subtitle: 'مهادات قطن موسلين مسامية نقية ومفارش ألعاب تفاعلية تحفز حواس الرضيع',
-    tag: 'مفارش اللعب والمهادات',
-    image: 'https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=800&q=80',
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    actionText: 'تسوقي مفارش اللعب والمهادات',
-    categoryId: 'play-mats'
+    id: 'sandals',
+    title: 'صنادل R.D.T الرجالية وكلاركس الأصلي',
+    subtitle: 'صنادل جلدية إصبعي وبسيرين للرجال، وصنادل وسليبرات نسائية فاخرة ضمن عرض الثلاثية مجاناً',
+    tag: 'صنادل',
+    image: '/images/shoes/real-sandal-rdt-tan-toe.jpg',
+    video: '/videos/fb-triple-offer.mp4',
+    actionText: 'تسوق الصنادل الفاخرة',
+    categoryId: 'sandals'
   },
   {
-    id: 'baby-clothes',
-    title: 'ملابس المواليد والأزياء التراثية',
-    subtitle: 'أفارولات قطنية عضوية فائقة النعومة وسديريات نجدية ملكية مطرزة بالاسم',
-    tag: 'ملابس المواليد والأزياء التراثية',
-    image: 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=1200&q=80',
-    video: 'https://vjs.zencdn.net/v/oceans.mp4',
-    actionText: 'تسوقي ملابس المواليد والتراث',
-    categoryId: 'baby-clothes'
+    id: 'sneakers',
+    title: 'كوتشات سكيتشرز الأصلي (ضمان سنة)',
+    subtitle: 'عروض تحطيم الأسعار على الكوتشات الشبابية والرياضية والولادي والبناتي بتوصيل لكل المحافظات',
+    tag: 'كوتشات وأطفال',
+    image: '/images/shoes/fb-sneakers-skechers-poster.jpg',
+    video: '/videos/fb-mens-skechers.mp4',
+    actionText: 'تسوق قسم الكوتشات',
+    categoryId: 'sneakers'
   }
 ];
 
@@ -57,6 +57,7 @@ export default function StoriesModal({
 
   const [currentIndex, setCurrentIndex] = useState(initialStoryIndex);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
   const [touchStartX, setTouchStartX] = useState(null);
   const [touchStartY, setTouchStartY] = useState(null);
   const videoRef = useRef(null);
@@ -68,7 +69,10 @@ export default function StoriesModal({
       const validIndex = Math.min(Math.max(0, initialStoryIndex), Math.max(0, stories.length - 1));
       setCurrentIndex(validIndex);
       setActiveVideoIndex(0);
+      setIsMuted(false);
       if (activeBarRef.current) activeBarRef.current.style.width = '0%';
+    } else {
+      setIsMuted(false);
     }
   }, [isOpen, initialStoryIndex, stories.length]);
 
@@ -151,6 +155,20 @@ export default function StoriesModal({
     let animId;
 
     if (currentVideoSrc) {
+      if (videoRef.current) {
+        const vid = videoRef.current;
+        vid.muted = isMuted;
+        const p = vid.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => {
+            if (err?.name === 'NotAllowedError' && !vid.muted) {
+              vid.muted = true;
+              setIsMuted(true);
+              vid.play().catch(() => {});
+            }
+          });
+        }
+      }
       // 60fps direct hardware-synchronized video tracking
       const syncWithVideo = () => {
         const vid = videoRef.current;
@@ -300,8 +318,9 @@ export default function StoriesModal({
             ref={videoRef}
             key={currentVideoSrc}
             src={currentVideoSrc}
+            poster={currentProduct.image || currentStory.image}
             autoPlay
-            muted
+            muted={isMuted}
             playsInline
             onEnded={() => {
               if (activeBarRef.current) activeBarRef.current.style.width = '100%';
@@ -324,22 +343,38 @@ export default function StoriesModal({
         {/* Story Header */}
         <div className="relative z-10 p-4 pt-6 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#DF7E93] to-pink-400 p-0.5 border border-white flex items-center justify-center text-white shadow-md shrink-0">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#B45309] to-amber-500 p-0.5 border border-white flex items-center justify-center text-white shadow-md shrink-0">
               <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div className="min-w-0">
               <p className="text-white text-xs font-black flex items-center gap-1.5">
-                <span className="truncate">{storeSettings?.storeName || 'الملاك الصغير'}</span>
-                <span className="story-badge text-[10px] bg-[#DF7E93] text-white px-2 py-0.5 rounded-full font-bold shrink-0">Story</span>
+                <span className="truncate">{storeSettings?.storeName || 'الحبيشي لماركات الأحذية'}</span>
+                <span className="story-badge text-[10px] bg-[#B45309] text-white px-2 py-0.5 rounded-full font-bold shrink-0">Story</span>
               </p>
-              <span className="text-[11px] text-pink-200 font-bold block truncate">{currentStory.tag}</span>
+              <span className="text-[11px] text-amber-200 font-bold block truncate">{currentStory.tag}</span>
             </div>
           </div>
-          {currentProduct.price && (
-            <span className="story-price text-amber-300 font-extrabold text-sm bg-black/45 backdrop-blur-sm px-3 py-1 rounded-full border border-white/15 drop-shadow shrink-0">
-              {currentProduct.price} ر.س
-            </span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {currentVideoSrc && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsMuted((prev) => !prev);
+                }}
+                className="w-8 h-8 rounded-full bg-black/55 hover:bg-black/75 text-white border border-white/20 flex items-center justify-center transition-all cursor-pointer"
+                title={isMuted ? 'تشغيل الصوت' : 'كتم الصوت'}
+                aria-label={isMuted ? 'تشغيل الصوت' : 'كتم الصوت'}
+              >
+                {isMuted ? <VolumeX className="w-4 h-4 text-rose-300" /> : <Volume2 className="w-4 h-4 text-emerald-300" />}
+              </button>
+            )}
+            {currentProduct.price && (
+              <span className="story-price text-amber-300 font-extrabold text-sm bg-black/45 backdrop-blur-sm px-3 py-1 rounded-full border border-white/15 drop-shadow shrink-0">
+                {currentProduct.price} ر.ي
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Navigation Touch / Click zones (No Arrows) */}
@@ -365,7 +400,7 @@ export default function StoriesModal({
                 onSelectCategory(currentStory.categoryId);
               }
             }}
-            className="story-shop-btn w-full bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d56b82] hover:to-pink-600 text-white text-xs sm:text-sm font-black py-3 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
+            className="story-shop-btn w-full bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white text-xs sm:text-sm font-black py-3 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
           >
             <span>الانتقال إلى المنتج</span>
             <ArrowLeft className="w-4 h-4" />

@@ -119,7 +119,7 @@ export default function AdminLoginPage({
   const isLockedOut = lockoutRemaining > 0;
 
   return (
-    <div className="auth-themed min-h-screen bg-gradient-to-br from-[#FDF1F4] via-[#FCE8EB] to-[#F8D5DB] flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-white">
+    <div className="auth-themed min-h-screen bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-white">
       {/* Return to Store Button */}
       <div className="w-full max-w-md mb-4 flex justify-between items-center text-xs">
         <button
@@ -129,23 +129,23 @@ export default function AdminLoginPage({
               onReturnToStore();
             }
           }}
-          className="text-slate-700 hover:text-slate-900 font-bold bg-white/90 px-3 py-1.5 rounded-full border border-pink-200/60 shadow-xs flex items-center gap-1.5 transition-all hover:shadow-sm focus:outline-none"
+          className="text-slate-700 hover:text-slate-900 font-bold bg-white/90 px-3 py-1.5 rounded-full border border-amber-200/60 shadow-xs flex items-center gap-1.5 transition-all hover:shadow-sm focus:outline-none"
         >
-          <ArrowRight className="w-4 h-4 text-[#DF7E93]" />
+          <ArrowRight className="w-4 h-4 text-[#B45309]" />
           <span>العودة إلى واجهة المتجر</span>
         </button>
-        <span className="text-[11px] text-[#8F2338] font-bold bg-white/90 px-2.5 py-1 rounded-full border border-pink-200/60">بوابة الإدارة المحمية</span>
+        <span className="text-[11px] text-[#78350F] font-bold bg-white/90 px-2.5 py-1 rounded-full border border-amber-200/60">بوابة الإدارة المحمية</span>
       </div>
 
-      <div className="bg-white w-full max-w-md rounded-3xl shadow-xl border border-pink-100 overflow-hidden p-6 sm:p-8 space-y-6">
+      <div className="bg-white w-full max-w-md rounded-3xl shadow-xl border border-amber-100 overflow-hidden p-6 sm:p-8 space-y-6">
         {/* Header Branding */}
         <div className="text-center space-y-2">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-[#DF7E93] to-[#e48ea0] text-white flex items-center justify-center shadow-lg shadow-pink-200">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-[#B45309] to-[#D97706] text-white flex items-center justify-center shadow-lg shadow-amber-200">
             <Lock className="w-8 h-8 text-white" />
           </div>
           <h2 className="text-2xl font-black text-slate-900">بوابة الإدارة والتسجيل</h2>
           <p className="text-xs text-slate-500">
-            تسجيل دخول آمن لإدارة متجر <strong>الملاك الصغير</strong>
+            تسجيل دخول آمن لإدارة متجر <strong>الحبيشي لماركات الأحذية</strong>
           </p>
         </div>
 
@@ -227,7 +227,7 @@ export default function AdminLoginPage({
           <button
             type="submit"
             disabled={isLoading || isLockedOut}
-            className="w-full bg-[#DF7E93] hover:bg-[#d06b82] text-white font-black py-3.5 rounded-2xl shadow-lg shadow-pink-200/60 transition-all flex items-center justify-center gap-2 text-xs active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full bg-[#B45309] hover:bg-[#92400E] text-white font-black py-3.5 rounded-2xl shadow-lg shadow-amber-200/60 transition-all flex items-center justify-center gap-2 text-xs active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isLoading ? (
               <span>جاري التحقق من الهوية...</span>
@@ -245,7 +245,7 @@ export default function AdminLoginPage({
             <button
               type="button"
               onClick={onGoToCustomerLogin}
-              className="text-xs font-bold text-[#DF7E93] hover:underline"
+              className="text-xs font-bold text-[#B45309] hover:underline"
             >
               لست مديراً؟ تسجيل الدخول كعميل لحفظ عنواني وسجل مشترياتي
             </button>

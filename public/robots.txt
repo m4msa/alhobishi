@@ -6,7 +6,7 @@ Disallow: /admin
 Disallow: /api/
 
 # Sitemap
-Sitemap: https://almalak-alsaghir.com/sitemap.xml
+Sitemap: https://alhubaishi-shoes.com/sitemap.xml
 
 # Crawl-delay (optional, respectful to servers)
 Crawl-delay: 1

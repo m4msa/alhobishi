@@ -5,32 +5,32 @@ const DEFAULT_TESTIMONIALS = [
   {
     id: 1,
     productId: 1,
-    name: 'نورة الشمري',
-    city: 'الرياض',
+    name: 'معاذ الحميري',
+    city: 'صنعاء',
     rating: 5,
     date: 'منذ يومين',
-    comment: 'وصلني طقم الاستقبال الملكي والخامة قطن تركي بارد وفائق النعومة، والتطريز بالاسم فخم جداً ومرتب. التوصيل كان سريعاً وتغليف يواجه كهدية فاخرة.',
-    product: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)'
+    comment: 'جزمة الأوكسفورد الإيطالية فخمة جداً والجلد طبيعي ناعم ومريح للدوام والمناسبات. التوصيل كان سريعاً والتغليف أنيق كهدية فاخرة.',
+    product: 'جزمة أوكسفورد كلاسيكية جلد إيطالي - أسود ملكي'
   },
   {
     id: 2,
     productId: null,
-    name: 'أم فيصل',
-    city: 'جدة',
+    name: 'هيثم الحبيشي',
+    city: 'عدن',
     rating: 5,
     date: 'منذ أسبوع',
-    comment: 'متجر رائع جداً، التعامل راقي وسرعة في تجهيز الطلب والتوصيل في وقت قياسي والتغليف أنيق يواجه، بارك الله لكم في متجركم.',
-    product: 'متجر الملاك الصغير'
+    comment: 'متجر رائع وموثوق، تشكيلة فاخرة من الماركات العالمية وأسعار ممتازة بالريال اليمني مع سرعة في تجهيز الطلب وتغليف فاخر يواجه.',
+    product: 'متجر الحبيشي لماركات الأحذية'
   },
   {
     id: 3,
-    productId: 3,
-    name: 'سارة القحطاني',
-    city: 'الخبر',
+    productId: 5,
+    name: 'أروى الأصبحي',
+    city: 'تعز',
     rating: 5,
     date: 'منذ 4 أيام',
-    comment: 'المهادات القطنية الموسلين خفيفة ومسامية، وخيوط التطريز الذهبية ثابتة حتى مع الغسيل المتكرر. متجر معتمد لكل مستلزمات طفلي.',
-    product: 'مهاد بيبي شتوي ثقيل بطانة صوف تيدي دافئ'
+    comment: 'الكعب الذهبي يجنن في اللبس وثابت جداً ومريح رغم الارتفاع، طلبته للمناسبة ووصل في علبة فاخرة. متجر معتمد لكل ماركات الأحذية.',
+    product: 'حذاء كعب ستيليتو سهرات - ذهبي لامع'
   }
 ];
 
@@ -275,16 +275,17 @@ export default function Testimonials({
     if (!prodName) return true;
     const lower = prodName.toLowerCase();
     if (
-      lower === 'متجر الملاك الصغير' ||
-      lower === 'متجر الملاك' ||
-      lower === 'الملاك الصغير' ||
+      lower === 'متجر الحبيشي لماركات الأحذية' ||
+      lower === 'الحبيشي لماركات الأحذية' ||
+      lower === 'متجر الحبيشي' ||
+      lower === 'الحبيشي' ||
       lower === 'خدمة العملاء' ||
       lower === 'خدمة العملاء والشحن' ||
       lower === 'المتجر'
     ) {
       return true;
     }
-    if (!rev.productId && (lower.includes('متجر') || lower.includes('الملاك'))) {
+    if (!rev.productId && (lower.includes('متجر') || lower.includes('الحبيشي'))) {
       return true;
     }
     return false;
@@ -328,7 +329,7 @@ export default function Testimonials({
       setIsSubmitting(true);
       const payload = {
         productId: null,
-        productName: productName.trim() || 'متجر الملاك الصغير',
+        productName: productName.trim() || 'متجر الحبيشي لماركات الأحذية',
         customerName: reviewerName.trim(),
         customerEmail: reviewerEmail.trim(),
         rating: Number(newRating) || 5,
@@ -352,7 +353,7 @@ export default function Testimonials({
   };
 
   return (
-    <section className="storefront-reviews py-12 border-t border-pink-100/60 my-8">
+    <section className="storefront-reviews py-12 border-t border-amber-100/60 my-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         
         {/* Section Header */}
@@ -363,11 +364,11 @@ export default function Testimonials({
           <div className="w-16 h-1 bg-brand-600 rounded-full mx-auto" />
           {(storeSettings?.testimonialsSubtitle !== undefined
             ? String(storeSettings.testimonialsSubtitle).trim()
-            : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير') && (
+            : 'أكثر من 2500+ عميل يثقون بجودة وأصالة منتجات الحبيشي لماركات الأحذية') && (
             <p className="text-xs sm:text-sm text-slate-600 font-semibold pt-1">
               {storeSettings?.testimonialsSubtitle !== undefined
                 ? storeSettings.testimonialsSubtitle
-                : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير'}
+                : 'أكثر من 2500+ عميل يثقون بجودة وأصالة منتجات الحبيشي لماركات الأحذية'}
             </p>
           )}
 
@@ -380,7 +381,7 @@ export default function Testimonials({
                 setErrorMessage('');
                 setIsModalOpen(true);
               }}
-              className="reviews-add-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#DF7E93] hover:bg-[#d06b82] text-white text-xs font-black shadow-md shadow-pink-200 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              className="reviews-add-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B45309] hover:bg-[#92400E] text-white text-xs font-black shadow-md shadow-amber-200 transition-all hover:scale-105 active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>أضف تقييمك وتجربتك للمتجر ⭐</span>
@@ -416,7 +417,7 @@ export default function Testimonials({
                     {/* Header: User Avatar + Name + Rating */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <div className="review-avatar w-9 h-9 rounded-full bg-pink-50 text-brand-600 flex items-center justify-center border border-pink-100 shrink-0">
+                        <div className="review-avatar w-9 h-9 rounded-full bg-amber-50 text-brand-600 flex items-center justify-center border border-amber-100 shrink-0">
                           <User className="w-4 h-4" />
                         </div>
                         <div>
@@ -446,7 +447,7 @@ export default function Testimonials({
                             pauseAutoScroll(8000);
                             setSelectedReviewModal(rev);
                           }}
-                          className="review-link text-[11px] font-bold text-[#DF7E93] hover:text-[#8F2338] transition-colors inline-flex items-center gap-1 cursor-pointer hover:underline"
+                          className="review-link text-[11px] font-bold text-[#B45309] hover:text-[#78350F] transition-colors inline-flex items-center gap-1 cursor-pointer hover:underline"
                         >
                           قراءة المزيد...
                         </button>
@@ -460,7 +461,7 @@ export default function Testimonials({
                       <button
                         type="button"
                         onClick={() => handleProductClick(rev)}
-                        className="review-link group inline-flex items-center gap-1.5 text-[#8F2338] hover:text-[#b4324d] font-bold transition-all cursor-pointer text-right max-w-full"
+                        className="review-link group inline-flex items-center gap-1.5 text-[#78350F] hover:text-[#92400E] font-bold transition-all cursor-pointer text-right max-w-full"
                         title={`عرض تفاصيل ${rev.product}`}
                       >
                         <span className="truncate group-hover:underline">{rev.product}</span>
@@ -490,11 +491,11 @@ export default function Testimonials({
             </button>
 
             <div className="space-y-1">
-              <div className="w-10 h-10 rounded-2xl bg-pink-50 text-[#DF7E93] flex items-center justify-center border border-pink-100">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 text-[#B45309] flex items-center justify-center border border-amber-100">
                 <MessageSquare className="w-5 h-5" />
               </div>
               <h3 className="text-base sm:text-lg font-black text-slate-900 pt-2">
-                شاركنا رأيك وتجربتك في متجر الملاك الصغير
+                شاركنا رأيك وتجربتك في متجر الحبيشي لماركات الأحذية
               </h3>
               <p className="text-xs text-slate-500">
                 رأيك يهمنا ويسهم في تطوير منتجاتنا وخدمتنا لجميع الأمهات والعائلات
@@ -567,7 +568,7 @@ export default function Testimonials({
                     required
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
-                    placeholder="مثال: أم نورة"
+                    placeholder="مثال: معاذ الحميري"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500 font-medium"
                   />
                 </div>
@@ -581,7 +582,7 @@ export default function Testimonials({
                     type="text"
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
-                    placeholder="مثال: طقم استقبال روز بيبي أو تجربة التسوق عامة"
+                    placeholder="مثال: جزمة أوكسفورد أو تجربة التسوق عامة"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500 font-medium"
                   />
                 </div>
@@ -596,7 +597,7 @@ export default function Testimonials({
                     required
                     value={reviewerComment}
                     onChange={(e) => setReviewerComment(e.target.value)}
-                    placeholder="اكتبي رأيك بكل صراحة في جودة القماش، سرعة التوصيل، التعامل..."
+                    placeholder="اكتب رأيك بكل صراحة في جودة الجلد والخامة، راحة المقاس، وسرعة التوصيل..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-500 font-medium leading-relaxed"
                   />
                 </div>
@@ -605,7 +606,7 @@ export default function Testimonials({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full py-3 rounded-xl bg-[#DF7E93] hover:bg-[#d06b82] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-pink-200 transition-all hover:scale-[1.01] active:scale-98 disabled:opacity-50 cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-[#B45309] hover:bg-[#92400E] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-200 transition-all hover:scale-[1.01] active:scale-98 disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting ? (
                       <span>جاري الإرسال...</span>
@@ -643,8 +644,8 @@ export default function Testimonials({
             </button>
 
             {/* Modal Header: Avatar + Customer Name + Rating + Date */}
-            <div className="flex items-center gap-3 pt-1 border-b border-pink-50 pb-4">
-              <div className="review-avatar w-12 h-12 rounded-full bg-pink-50 text-brand-600 flex items-center justify-center border border-pink-100 shrink-0">
+            <div className="flex items-center gap-3 pt-1 border-b border-amber-50 pb-4">
+              <div className="review-avatar w-12 h-12 rounded-full bg-amber-50 text-brand-600 flex items-center justify-center border border-amber-100 shrink-0">
                 <User className="w-6 h-6" />
               </div>
               <div className="flex-1 min-w-0">
@@ -666,7 +667,7 @@ export default function Testimonials({
 
             {/* Full Comment Text */}
             <div className="space-y-2">
-              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium whitespace-pre-line bg-pink-50/20 p-4 sm:p-5 rounded-2xl border border-pink-100/60 shadow-inner">
+              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium whitespace-pre-line bg-amber-50/20 p-4 sm:p-5 rounded-2xl border border-amber-100/60 shadow-inner">
                 "{selectedReviewModal.comment}"
               </p>
             </div>
@@ -680,7 +681,7 @@ export default function Testimonials({
                     handleProductClick(selectedReviewModal);
                     setSelectedReviewModal(null);
                   }}
-                  className="review-link group inline-flex items-center gap-2 text-xs font-bold text-[#8F2338] hover:text-[#b4324d] transition-all cursor-pointer"
+                  className="review-link group inline-flex items-center gap-2 text-xs font-bold text-[#78350F] hover:text-[#92400E] transition-all cursor-pointer"
                   title={`عرض تفاصيل ${selectedReviewModal.product}`}
                 >
                   <span>عرض منتج: {selectedReviewModal.product}</span>

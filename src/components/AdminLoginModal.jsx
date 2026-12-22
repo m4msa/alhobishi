@@ -163,7 +163,7 @@ export default function AdminLoginModal({
               بوابة إدارة المتجر
             </h3>
             <p className="text-xs text-slate-500">
-              تسجيل الدخول مخصص فقط لإدارة متجر الملاك الصغير
+              تسجيل الدخول مخصص فقط لإدارة متجر الحبيشي لماركات الأحذية
             </p>
           </div>
 

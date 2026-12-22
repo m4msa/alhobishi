@@ -171,14 +171,14 @@ export default function CartDrawer({
                   ) : (
                     <span className="text-[11px] sm:text-xs">
                       أضف بقيمة{' '}
-                      <strong className="text-brand-600 font-black">{remainingForFreeShipping} ر.س</strong>{' '}
+                      <strong className="text-brand-600 font-black">{remainingForFreeShipping} ر.ي</strong>{' '}
                       للشحن المجاني
                     </span>
                   )}
                 </span>
                 <span className="text-brand-600 font-black text-xs">{freeShippingProgress}%</span>
               </div>
-              <div className="shipping-progress-bar w-full bg-pink-200/60 rounded-full h-2 overflow-hidden">
+              <div className="shipping-progress-bar w-full bg-amber-200/60 rounded-full h-2 overflow-hidden">
                 <div
                   className="shipping-progress-fill bg-brand-600 h-full rounded-full transition-all duration-300"
                   style={{ width: `${freeShippingProgress}%` }}
@@ -214,7 +214,7 @@ export default function CartDrawer({
                 return (
                   <div
                     key={`${item.id}-${item.selectedSize || ''}-${item.selectedColor || ''}-${idx}`}
-                    className="flex gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100 hover:border-pink-200 transition-all shadow-xs"
+                    className="flex gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100 hover:border-amber-200 transition-all shadow-xs"
                   >
                     {/* Clickable Image to view product */}
                     <div
@@ -252,13 +252,13 @@ export default function CartDrawer({
                         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                           {item.customBabyName && (
                             <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md font-bold">
-                              تطريز: <strong className="text-brand-700">"{item.customBabyName}"</strong>
+                              تخصيص: <strong className="text-brand-700">"{item.customBabyName}"</strong>
                               {item.nameLanguage && ` (${item.nameLanguage === 'en' ? 'EN' : 'عربي'})`}
                             </span>
                           )}
 
                           {item.customDesignFile && (
-                            <span className="text-[10px] bg-pink-50 text-brand-700 border border-pink-200 px-2 py-0.5 rounded-md font-bold flex items-center gap-1">
+                            <span className="text-[10px] bg-amber-50 text-brand-700 border border-amber-200 px-2 py-0.5 rounded-md font-bold flex items-center gap-1">
                               <span>مرفق تصميم</span>
                             </span>
                           )}
@@ -283,10 +283,10 @@ export default function CartDrawer({
 
                         {/* Price Calculation */}
                         <div className="flex items-baseline gap-1 mt-1.5">
-                          <span className="text-xs font-black text-brand-600">{itemPrice} ر.س</span>
+                          <span className="text-xs font-black text-brand-600">{itemPrice} ر.ي</span>
                           {itemQuantity > 1 && (
                             <span className="text-[10px] text-slate-400">
-                              (الإجمالي: {itemPrice * itemQuantity} ر.س)
+                              (الإجمالي: {itemPrice * itemQuantity} ر.ي)
                             </span>
                           )}
                         </div>
@@ -374,7 +374,7 @@ export default function CartDrawer({
                       <div className="relative flex-1">
                         <input
                           type="text"
-                          placeholder="كود الخصم (جرب FIRST10)"
+                          placeholder="كود الخصم (جرب GOLD20)"
                           value={couponCode}
                           onChange={(e) => {
                             setCouponCode(e.target.value);
@@ -405,36 +405,36 @@ export default function CartDrawer({
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between text-slate-500">
                   <span>المجموع الفرعي ({safeCart.length} أصناف):</span>
-                  <span className="font-bold text-slate-800">{subtotal} ر.س</span>
+                  <span className="font-bold text-slate-800">{subtotal} ر.ي</span>
                 </div>
                 {appliedCoupon && discountAmount > 0 && (
                   <div className="coupon-discount-line flex justify-between text-emerald-600 font-bold">
                     <span>الخصم ({couponBenefitLabel || `${discountPercent}%`}):</span>
-                    <span>-{discountAmount} ر.س</span>
+                    <span>-{discountAmount} ر.ي</span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-500">
                   <span>الشحن والتوصيل:</span>
                   <span className="font-bold text-slate-800">
                     {shippingPendingApproval ? (
-                      <span className="text-amber-700 font-bold">يُحدد بعد موافقة الإدارة</span>
+                      <span className="text-amber-700 font-bold">عند الاستلام</span>
                     ) : shippingCost === 0 ? (
                       <span className="text-emerald-600 font-bold">مجاني</span>
                     ) : (
-                      `${shippingCost} ر.س`
+                      `${shippingCost} ر.ي`
                     )}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm sm:text-base font-black text-slate-900 pt-2 border-t border-slate-100">
                   <span>الإجمالي النهائي:</span>
-                  <span className="text-brand-600">{total} ر.س</span>
+                  <span className="text-brand-600">{total} ر.ي</span>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleProceed}
-                className="checkout-cta-btn w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-pink-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
+                className="checkout-cta-btn w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-amber-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
               >
                 <span>متابعة إتمام الطلب</span>
                 <ArrowLeft className="w-4 h-4" />

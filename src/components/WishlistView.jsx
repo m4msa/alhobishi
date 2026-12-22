@@ -50,20 +50,20 @@ export default function WishlistView({
       {favoriteProducts.length === 0 ? (
         /* Empty State */
         <div className="bg-white rounded-3xl p-8 sm:p-14 border border-slate-200/80 shadow-xs text-center space-y-4 max-w-lg mx-auto">
-          <div className="w-20 h-20 bg-pink-50 rounded-full flex items-center justify-center mx-auto text-[#DF7E93]">
-            <Heart className="w-10 h-10 fill-pink-100" />
+          <div className="w-20 h-20 bg-amber-50 rounded-full flex items-center justify-center mx-auto text-[#B45309]">
+            <Heart className="w-10 h-10 fill-amber-100" />
           </div>
           <div className="space-y-1.5">
             <h3 className="text-lg font-black text-slate-800">قائمة المفضلة فارغة</h3>
             <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-              احفظي أطقم ومستلزمات طفلك المفضلة بالنقر على رمز القلب في أي منتج للرجوع إليها وشرائها بسهولة
+              احفظ أحذيتك وماركاتك المفضلة بالنقر على رمز القلب في أي منتج للرجوع إليها وشرائها بسهولة
             </p>
           </div>
           <div className="pt-2">
             <button
               type="button"
               onClick={onReturnHome}
-              className="bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d56b82] hover:to-pink-600 text-white font-bold px-8 py-3 rounded-2xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
+              className="bg-gradient-to-r from-[#B45309] to-amber-500 hover:from-[#92400E] hover:to-amber-600 text-white font-bold px-8 py-3 rounded-2xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
             >
               <span>استكشفي المنتجات الآن</span>
               <ArrowLeft className="w-4 h-4" />
@@ -118,7 +118,7 @@ export default function WishlistView({
                   <div className="space-y-1">
                     <h4
                       onClick={() => handleProductClick(product)}
-                      className="font-bold text-slate-800 text-xs sm:text-sm line-clamp-2 cursor-pointer hover:text-[#DF7E93] transition-colors"
+                      className="font-bold text-slate-800 text-xs sm:text-sm line-clamp-2 cursor-pointer hover:text-[#B45309] transition-colors"
                     >
                       {product.name}
                     </h4>
@@ -126,12 +126,12 @@ export default function WishlistView({
 
                   <div className="pt-2 space-y-2 border-t border-slate-100">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-sm sm:text-base font-black text-[#DF7E93]">
-                        {price} ر.س
+                      <span className="text-sm sm:text-base font-black text-[#B45309]">
+                        {price} ر.ي
                       </span>
                       {hasDiscount && (
                         <span className="text-[11px] text-slate-400 line-through">
-                          {originalPrice} ر.س
+                          {originalPrice} ر.ي
                         </span>
                       )}
                     </div>
@@ -145,7 +145,7 @@ export default function WishlistView({
                           ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                           : isAdded
                             ? 'pcard-btn-added bg-emerald-600 text-white'
-                            : 'pcard-btn bg-pink-50 hover:bg-[#DF7E93] text-[#DF7E93] hover:text-white'
+                            : 'pcard-btn bg-amber-50 hover:bg-[#B45309] text-[#B45309] hover:text-white'
                       }`}
                     >
                       {product.inStock === false ? (

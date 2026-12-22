@@ -221,7 +221,7 @@ function isOriginAllowed(origin) {
     const host = parsed.hostname.toLowerCase();
     if (host === 'localhost' || host === '127.0.0.1') return true;
     if (host.endsWith('.trycloudflare.com')) return true;
-    if (host === 'almalak-alsaghir.com' || host.endsWith('.almalak-alsaghir.com')) return true;
+    if (host === 'alhubaishi-shoes.com' || host.endsWith('.alhubaishi-shoes.com')) return true;
     // Allow private LAN IPs for local mobile testing
     if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return true;
   } catch {
@@ -311,7 +311,7 @@ function getRuntimeAuthConfig() {
   const smtpHost = String(saved.smtpHost || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
   const smtpPort = Number(saved.smtpPort || process.env.SMTP_PORT || 465);
   const smtpSecure = saved.smtpSecure !== undefined ? Boolean(saved.smtpSecure) : (process.env.SMTP_SECURE !== 'false' && smtpPort === 465);
-  const smtpFromName = String(saved.smtpFromName || process.env.SMTP_FROM_NAME || 'متجر الملاك الصغير').trim();
+  const smtpFromName = String(saved.smtpFromName || process.env.SMTP_FROM_NAME || 'متجر الحبيشي لماركات الأحذية').trim();
   const googleClientId = String(saved.googleClientId !== undefined ? saved.googleClientId : (process.env.GOOGLE_CLIENT_ID || '')).trim();
   const enableEmailOtp = saved.enableEmailOtp !== undefined ? Boolean(saved.enableEmailOtp) : true;
   const emailOtpEnabled = enableEmailOtp && Boolean(smtpUser && smtpPass);
@@ -535,7 +535,7 @@ app.get('/api/health', (req, res) => {
   const db = loadDb();
   res.json({
     status: 'ok',
-    storeName: db.settings?.storeName || 'الملاك الصغير',
+    storeName: db.settings?.storeName || 'الحبيشي لماركات الأحذية',
     timestamp: new Date().toISOString(),
     version: '1.0.0'
   });
@@ -934,7 +934,8 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
         email: cleanText(customer.email || req.user?.email || '', 120),
         city: cleanCity,
         address: cleanAddress,
-        paymentMethod: cleanText(customer.paymentMethod, 40) || 'mada'
+        paymentMethod: cleanText(customer.paymentMethod, 40) || 'cod',
+        paymentReference: cleanText(customer.paymentReference, 60)
       },
       items: verifiedItems,
       subtotal: summary.subtotal,
@@ -1033,7 +1034,7 @@ app.post('/api/users', requireAuth, (req, res) => {
       name: cleanText(name, 100),
       phone: cleanText(phone, 30),
       email: cleanText(email, 120).toLowerCase(),
-      city: cleanText(city, 60) || 'الرياض',
+      city: cleanText(city, 60) || 'صنعاء',
       address: cleanText(address, 250),
       password: cleanText(password, 100),
       role: requestedRole,
@@ -1209,10 +1210,10 @@ app.post('/api/admin/auth-config/test-email', requireAuth, async (req, res) => {
     await transporter.sendMail({
       from: `"${cfg.smtpFromName}" <${cfg.smtpUser}>`,
       to: targetEmail,
-      subject: 'اختبار نجاح خدمة التحقق بالبريد - متجر الملاك الصغير',
-      html: `<div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; padding: 20px; border: 1px solid #DF7E93; border-radius: 12px;">
-        <h3 style="color: #DF7E93; margin-top: 0;">تم ربط بريد المتجر بنجاح ✅</h3>
-        <p>رسائل رموز التحقق الرقمية لعملاء متجر الملاك الصغير جاهزة للعمل والإرسال الآن.</p>
+      subject: 'اختبار نجاح خدمة التحقق بالبريد - الحبيشي لماركات الأحذية',
+      html: `<div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; padding: 20px; border: 1px solid #B45309; border-radius: 12px;">
+        <h3 style="color: #B45309; margin-top: 0;">تم ربط بريد المتجر بنجاح ✅</h3>
+        <p>رسائل رموز التحقق الرقمية لعملاء متجر الحبيشي لماركات الأحذية جاهزة للعمل والإرسال الآن.</p>
       </div>`
     });
     res.json({ success: true, message: `تم إرسال رسالة الاختبار بنجاح إلى ${targetEmail}` });
@@ -1365,7 +1366,7 @@ app.post('/api/auth/send-otp', otpLimiter, otpHourlyLimiter, async (req, res) =>
     const hash = hashOtpCode(cleanEmail, otpCode, salt);
 
     const db = loadDb();
-    const storeName = db.settings?.storeName || 'الملاك الصغير';
+    const storeName = db.settings?.storeName || 'الحبيشي لماركات الأحذية';
     const transporter = getMailTransporter();
 
     await transporter.sendMail({
@@ -1374,11 +1375,11 @@ app.post('/api/auth/send-otp', otpLimiter, otpHourlyLimiter, async (req, res) =>
       subject: `رمز التحقق (${otpCode}) - متجر ${storeName}`,
       text: `مرحباً بك في متجر ${storeName}\n\nرمز التحقق لتأكيد بريدك الإلكتروني هو: ${otpCode}\nصالح لمدة 10 دقائق فقط. لا تشارك هذا الرمز مع أي شخص.`,
       html: `
-        <div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; max-width: 520px; margin: auto; padding: 24px; border: 1px solid #f5d0d8; border-radius: 16px; background: #fff;">
-          <h2 style="color: #DF7E93; margin-top: 0;">تأكيد بريدك الإلكتروني - ${storeName}</h2>
+        <div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; max-width: 520px; margin: auto; padding: 24px; border: 1px solid #FDE68A; border-radius: 16px; background: #fff;">
+          <h2 style="color: #B45309; margin-top: 0;">تأكيد بريدك الإلكتروني - ${storeName}</h2>
           <p style="color: #334155; font-size: 14px; line-height: 1.7;">شكراً لتسجيلك معنا. أدخل الرمز الرقمي التالي لإتمام إنشاء حسابك:</p>
           <div style="text-align: center; margin: 24px 0;">
-            <span style="display: inline-block; font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 14px 28px; background: #FDF1F4; color: #8F2338; border: 2px dashed #DF7E93; border-radius: 12px;">${otpCode}</span>
+            <span style="display: inline-block; font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 14px 28px; background: #FFFBEB; color: #78350F; border: 2px dashed #B45309; border-radius: 12px;">${otpCode}</span>
           </div>
           <p style="color: #64748b; font-size: 12px;">هذا الرمز صالح لمدة <strong>10 دقائق</strong> لمرة واحدة فقط. إذا لم تطلب هذا الرمز، يمكنك تجاهل الرسالة بأمان.</p>
         </div>
@@ -1447,7 +1448,7 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
         name: verifiedName,
         phone: '',
         email: verifiedEmail,
-        city: 'الرياض',
+        city: 'صنعاء',
         address: '',
         deliveryNotes: '',
         password: '',
@@ -1524,22 +1525,17 @@ app.post('/api/auth/register', (req, res) => {
     const cleanName = cleanText(name, 80);
     const cleanPhone = cleanText(phone, 20);
     const cleanEmail = cleanText(email, 100).toLowerCase();
-    const cleanCountry = cleanText(country, 50) || 'السعودية';
+    const cleanCountry = cleanText(country, 50) || 'اليمن';
     const cleanCity = cleanText(city, 50);
     const cleanDistrict = cleanText(district, 80);
-    const cleanAddress = cleanText(address, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const cleanAddress = cleanText(address, 250) || [cleanCity, cleanDistrict].filter(Boolean).join(' - ');
     const cleanPass = String(password || '').trim();
 
     if (!cleanName || !cleanPhone || !cleanPass) {
       return res.status(400).json({ success: false, message: 'يرجى إكمال الحقول الإلزامية (الاسم، الجوال، كلمة المرور)' });
     }
-    const hasValidShortAddr = /^[A-Z]{4}[0-9]{4}$/.test(cleanAddress);
-    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
-    if (cleanAddress && !hasValidShortAddr) {
-      return res.status(400).json({ success: false, message: 'يرجى إكمال العنوان الوطني المختصر من 8 خانات (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282)' });
-    }
-    if (!hasValidShortAddr && !hasManualLoc) {
-      return res.status(400).json({ success: false, message: 'يرجى تحديد (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282)' });
+    if (!cleanCity || !cleanDistrict) {
+      return res.status(400).json({ success: false, message: 'يرجى تحديد المحافظة والحي للتوصيل' });
     }
     if (normalizePhoneDigits(cleanPhone).length < 8) {
       return res.status(400).json({ success: false, message: 'يرجى إدخال رقم جوال صحيح' });
@@ -1572,7 +1568,7 @@ app.post('/api/auth/register', (req, res) => {
       phone: cleanPhone,
       email: cleanEmail,
       country: cleanCountry,
-      city: cleanCity || 'الرياض',
+      city: cleanCity || 'صنعاء',
       district: cleanDistrict,
       address: cleanAddress,
       deliveryNotes: cleanText(deliveryNotes, 200),
@@ -1607,24 +1603,19 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 
 app.put('/api/auth/profile', requireAuth, (req, res) => {
   try {
-    const rawAddr = req.body.address !== undefined ? req.body.address : req.user.address;
-    const cleanAddress = cleanText(rawAddr, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
     const cleanCity = cleanText(req.body.city !== undefined ? req.body.city : req.user.city, 50);
     const cleanDistrict = cleanText(req.body.district !== undefined ? req.body.district : req.user.district, 80);
-    const hasValidShortAddr = /^[A-Z]{4}[0-9]{4}$/.test(cleanAddress);
-    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
-    if (cleanAddress && !hasValidShortAddr) {
-      return res.status(400).json({ success: false, message: 'يرجى إكمال العنوان الوطني المختصر من 8 خانات (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282)' });
-    }
-    if (!hasValidShortAddr && !hasManualLoc) {
-      return res.status(400).json({ success: false, message: 'يرجى تحديد (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282)' });
+    const rawAddr = req.body.address !== undefined ? req.body.address : req.user.address;
+    const cleanAddress = cleanText(rawAddr, 250) || [cleanCity, cleanDistrict].filter(Boolean).join(' - ');
+    if (!cleanCity || !cleanDistrict) {
+      return res.status(400).json({ success: false, message: 'يرجى تحديد المحافظة والحي للتوصيل' });
     }
     const allowedProfile = {
       name: cleanText(req.body.name || req.user.name, 80),
       phone: cleanText(req.body.phone || req.user.phone, 20),
       email: cleanText(req.body.email !== undefined ? req.body.email : req.user.email, 100).toLowerCase(),
-      country: cleanText(req.body.country !== undefined ? req.body.country : req.user.country, 50) || 'السعودية',
-      city: cleanCity || 'الرياض',
+      country: cleanText(req.body.country !== undefined ? req.body.country : req.user.country, 50) || 'اليمن',
+      city: cleanCity || 'صنعاء',
       district: cleanDistrict,
       address: cleanAddress,
       deliveryNotes: cleanText(req.body.deliveryNotes !== undefined ? req.body.deliveryNotes : req.user.deliveryNotes, 200)
@@ -1664,12 +1655,12 @@ app.put('/api/settings', requireAuth, (req, res) => {
       'announcementText', 'couponCode', 'couponDiscountPercent', 'coupons',
       'shippingFee', 'standardShippingFee', 'freeShippingThreshold', 'autoShippingEnabled',
       'whatsappNumber', 'displayPhoneNumber', 'contactEmail', 'storeLocation',
-      'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'youtubeUrl',
+      'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'facebookWomensUrl', 'telegramUrl', 'youtubeUrl',
       'footerTrustBadgeText', 'showFooterImportantLinks', 'showFooterPaymentMethods',
       'taxNumber', 'commercialRegister', 'testimonialsSubtitle',
       'enableCustomNameEmbroidery', 'taxRatePercent'
     ];
-    const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'youtubeUrl']);
+    const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'facebookWomensUrl', 'telegramUrl', 'youtubeUrl']);
     const colorKeySet = new Set(colorKeys);
     const safeSettings = {};
     for (const key of allowedKeys) {
@@ -1862,7 +1853,7 @@ app.use('/api', (req, res) => {
 // Start Server
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`=================================================`);
-  console.log(`🚀 Little Angel Backend API Server is Running!`);
+  console.log(`🚀 Al-Hubaishi Shoes Brands Backend API Server is Running!`);
   console.log(`📡 URL: http://localhost:${PORT}`);
   console.log(`🩺 Health: http://localhost:${PORT}/api/health`);
   console.log(`🔒 Auth & RBAC Middleware Active`);

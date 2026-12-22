@@ -69,6 +69,9 @@ export function sanitizeUser(user) {
 export function normalizePhoneDigits(raw) {
   const digits = String(raw || '').replace(/[^0-9]/g, '');
   if (!digits) return '';
+  if (digits.startsWith('00967')) return digits.slice(5).replace(/^0/, '');
+  if (digits.startsWith('967') && digits.length >= 12) return digits.slice(3).replace(/^0/, '');
+  if (digits.startsWith('07') && digits.length === 10) return digits.slice(1);
   if (digits.startsWith('00966')) return '0' + digits.slice(5);
   if (digits.startsWith('966') && digits.length >= 12) return '0' + digits.slice(3);
   if (digits.startsWith('5') && digits.length === 9) return '0' + digits;
@@ -80,9 +83,9 @@ const DEFAULT_USERS = [
     id: 'USR-ADMIN',
     name: 'مدير المتجر العام',
     email: 'msaawadi2016@gmail.com',
-    phone: '0550000000',
-    city: 'الرياض',
-    address: 'حي النرجس، شارع عثمان بن عفان',
+    phone: '775000000',
+    city: 'صنعاء',
+    address: 'شارع حدة، جولة المصباحي',
     password: '12345678',
     role: 'admin',
     createdAt: '2026-01-01',
@@ -107,9 +110,9 @@ const DEFAULT_USERS = [
     id: 'USR-AMJAD',
     name: 'امجد البركاني (مسؤول توفر ومخزون)',
     email: 'ama2026@gmail.com',
-    phone: '555545555',
-    city: 'الرياض',
-    address: 'العزيزه',
+    phone: '775545555',
+    city: 'صنعاء',
+    address: 'الاصبحي',
     password: '12345678',
     role: 'editor',
     createdAt: '2026-02-25',
@@ -139,17 +142,17 @@ const DEFAULT_USERS = [
   },
   {
     id: 'USR-SUP-1',
-    name: 'ريم القحطاني (مشرفة أطقم وتطريز)',
-    email: 'reem@littleangel.com',
-    phone: '0551122334',
-    city: 'الرياض',
-    address: 'حي الملقا - شارع التحلية',
+    name: 'أروى الأصبحي (مشرفة الأحذية النسائية والكعوب)',
+    email: 'reem@alhubaishi-shoes.com',
+    phone: '775112233',
+    city: 'تعز',
+    address: 'شارع جمال عبد الناصر',
     password: '123',
     role: 'supervisor',
     createdAt: '2026-02-01',
     permissions: {
       categoriesMode: 'custom',
-      allowedCategories: ['hospital-sets', 'custom-embroidery', 'baby-clothes', 'swaddles'],
+      allowedCategories: ['womens-shoes', 'sandals', 'boots', 'luxury-gift'],
       canAddProduct: true,
       canEditProduct: true,
       canDeleteProduct: false,
@@ -166,11 +169,11 @@ const DEFAULT_USERS = [
   },
   {
     id: 'USR-101',
-    name: 'سارة عبدالله',
+    name: 'طارق السقاف',
     email: 'sarah@gmail.com',
-    phone: '0551234567',
-    city: 'الرياض',
-    address: 'حي الياسمين، شارع أنس بن مالك، فيلا 14',
+    phone: '775123456',
+    city: 'عدن',
+    address: 'كريتر، شارع الملكة أروى',
     password: '123',
     role: 'customer',
     createdAt: '2026-02-15',
@@ -199,31 +202,53 @@ const DEFAULT_USERS = [
 ];
 
 const DEFAULT_SETTINGS = {
-  storeName: 'الملاك الصغير',
-  storeSubtitle: 'Little Angel Store',
-  storeSlogan: 'عالم الأناقة والفخامة لمولودك الصغير',
-  storeDescription: 'متجر سعودي رائد متخصص في أرقى مستلزمات واستقبال المواليد والتطريز الفاخر بالاسم حسب الطلب.',
-  whatsappNumber: '967775302137',
-  displayPhoneNumber: '+967 775 302 137',
-  instagramUrl: 'https://instagram.com',
-  tiktokUrl: 'https://tiktok.com',
-  snapchatUrl: 'https://snapchat.com',
-  brandColor: '#DF7E93',
-  brandColorHover: '#d06a80',
+  storeName: 'الحبيشي لماركات الأحذية',
+  storeSubtitle: 'Al-Hubaishi Shoes Brands',
+  storeSlogan: 'راحة الأجسام تبدأ من الأقدام · أناقة تُختار ولا تُقلَّد',
+  storeDescription: 'الحبيشي لماركات الأحذية العالمية (إب - شارع العدين جوار مركز النمر التجاري) — تحطيم الأسعار حتى 50% وعرض الثلاثية: اشتري قطعتين والثالثة هدية مجاناً! أحذية وجزمات رجالية POOLOO وRolang، كعوب زارا وجيمي شو ومانجو وطقومات كريسبيلا، صنادل R.D.T وكلاركس، كوتشات سكيتشرز وأحذية أطفال ولادي وبناتي مع توصيل لجميع المحافظات.',
+  whatsappNumber: '967777711082',
+  displayPhoneNumber: '+967 777 711 082',
+  contactEmail: 'abomohmdabrahim7727@gmail.com',
+  storeLocation: 'إب - شارع العدين الرئيسي، جوار مركز النمر التجاري',
+  instagramUrl: 'https://www.instagram.com/alhobishishoes?gwpx=c3V2MzUxcGF2MnA=',
+  tiktokUrl: 'https://www.tiktok.com/@alhobishishoes?_r=1&_t=ZS-9BsN3zw3BZw',
+  snapchatUrl: '',
+  facebookUrl: 'https://www.facebook.com/hobishishoes/',
+  facebookWomensUrl: 'https://www.facebook.com/share/1KxwRFN466/',
+  telegramUrl: 'https://t.me/ALhobishi',
+  footerTrustBadgeText: 'ضمان سنة على سكيتشرز الأصلي واستبدال سهل خلال 7 أيام · فرع إب: شارع العدين جوار مركز النمر التجاري',
+  showFooterPaymentMethods: true,
+  brandColor: '#B45309',
+  brandColorHover: '#92400E',
   ...DEFAULT_THEME_COLORS,
-  logoUrl: '',
-  announcementText: '✨ شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%',
-  couponCode: 'FIRST10',
-  couponDiscountPercent: 10,
-  shippingFee: 25,
-  standardShippingFee: 25,
-  freeShippingThreshold: 299,
+  logoUrl: '/logo.png',
+  announcementText: '🔥 تحطيم الأسعار حتى 50% | عرض الثلاثية: اشتري قطعتين والثالثة مجاناً · توصيل لكل المحافظات | كود GOLD20',
+  couponCode: 'GOLD20',
+  couponDiscountPercent: 20,
+  shippingFee: 1000,
+  standardShippingFee: 1000,
+  freeShippingThreshold: 25000,
   autoShippingEnabled: false,
   enableCustomNameEmbroidery: true,
-  taxRatePercent: 15,
+  taxRatePercent: 0,
+  testimonialsSubtitle: 'أكثر من 2500+ عميل يثقون بجودة وأصالة ماركات الحبيشي للأحذية',
   coupons: [
-    { code: 'FIRST10', discountPercent: 10, minOrder: 100, isActive: true },
-    { code: 'ANGEL20', discountPercent: 20, minOrder: 250, isActive: true }
+    {
+      id: 'CPN-GOLD20',
+      code: 'GOLD20',
+      type: 'percentage',
+      discountPercent: 20,
+      fixedAmount: 0,
+      freeShipping: false,
+      minOrder: 10000,
+      maxDiscount: 5000,
+      usageLimit: 0,
+      usageCount: 0,
+      expiresAt: '',
+      firstOrderOnly: false,
+      description: 'خصم ذهبي 20% للطلبات من 10,000 ر.ي',
+      isActive: true
+    }
   ]
 };
 
@@ -231,54 +256,80 @@ export const DEFAULT_REVIEWS = [
   {
     id: 'REV-101',
     productId: 1,
-    productName: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
-    customerName: 'أم ريان السبيعي',
-    customerEmail: 'am.rayan@gmail.com',
-    customerPhone: '0559988776',
+    productName: 'لوفر POOLOO رجالي جلد طبيعي بنعل مساج مريح - بني داكن',
+    customerName: 'معاذ الحميري',
+    customerEmail: 'moath.alhemyari@gmail.com',
+    customerPhone: '775998877',
     rating: 5,
-    comment: 'ما شاء الله تبارك الله، جودة القماش والتطريز تفوق الخيال! التغليف ملكي فاخر والتوصيل سريع جداً.',
+    comment: 'ما شاء الله تبارك الله، جلد POOLOO طبيعي ومريح جداً في اللبس، والسعر بالريال اليمني مناسب جداً مع التغليف الذهبي الفاخر.',
     createdAt: '2026-11-26T14:20:00Z',
     isVisible: true,
     status: 'approved'
   },
   {
     id: 'REV-102',
-    productId: 2,
-    productName: 'طقم استقبال لؤلؤي دانتيل ناعم مع تطريز الاسم بالخيط الذهبي',
-    customerName: 'نورة الشمري',
-    customerEmail: 'noura.alshammari@gmail.com',
-    customerPhone: '0561234890',
+    productId: 9,
+    productName: 'كعب Jimmy Choo سهرة دانتيل ومقدمة ذهبية - 5 ألوان من فيسبوك',
+    customerName: 'أروى الأصبحي',
+    customerEmail: 'arwa.alasbahi@gmail.com',
+    customerPhone: '773123489',
     rating: 5,
-    comment: 'الخامة جداً ناعمة ومناسبة للمستشفى، وتطريز الاسم بالخيط الذهبي أعطى فخامة لا توصف. شكراً لكم!',
+    comment: 'الكعب العاجي الذهبي فخم جداً وثابت ومريح مقارنة بالكعوب الأخرى، وصلني في تعز خلال يومين مع تغليف أنيق جداً.',
     createdAt: '2026-11-26T18:45:00Z',
     isVisible: true,
     status: 'approved'
   },
   {
     id: 'REV-103',
-    productId: 1,
-    productName: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
-    customerName: 'فيصل الحربي',
-    customerEmail: 'faisal.harbi99@gmail.com',
-    customerPhone: '0505544332',
+    productId: 15,
+    productName: 'كوتش SKECHERS Air-Cooled الأصلي (ضمان سنة) — رمادي وكحلي بالـفيديو',
+    customerName: 'طارق السقاف',
+    customerEmail: 'tareq.alsaggaf@gmail.com',
+    customerPhone: '770554433',
     rating: 5,
-    comment: 'وصلني في وقت قياسي والهدية نالت إعجاب الأهل كثيراً، التغليف يبيض الوجه وتفاصيل الاسم متقنة للغاية.',
+    comment: 'سكيتشرز Air-Cooled أصلي ومريح جداً للمشي بسعر 12,000 ر.ي، وصلتنا إلى عدن بنفس مواصفات فيديو صفحة فيسبوك.',
     createdAt: '2026-11-27T10:15:00Z',
-    isVisible: false,
-    status: 'pending'
+    isVisible: true,
+    status: 'approved'
   },
   {
     id: 'REV-104',
-    productId: 3,
-    productName: 'مهاد بيبي شتوي ثقيل بطانة صوف تيدي دافئ',
-    customerName: 'هند القحطاني',
-    customerEmail: 'hend.qahtani@gmail.com',
-    customerPhone: '0558877112',
-    rating: 4,
-    comment: 'المهاد دافئ جداً ومريح للطفل في الشتاء.',
+    productId: 18,
+    productName: 'صندل R.D.T رجالي طبي جلد طبيعي بإصبعي مريح - جملي دافئ',
+    customerName: 'وضاح الهمداني',
+    customerEmail: 'waddah.alhamdani@gmail.com',
+    customerPhone: '775119922',
+    rating: 5,
+    comment: 'صندل R.D.T طبي ومريح مع الثوب، جودة الجلد والخياطة عالية والمقاس مضبوط 100%، وصلنا إلى حضرموت بحالة ممتازة.',
     createdAt: '2026-11-27T11:30:00Z',
-    isVisible: false,
-    status: 'hidden'
+    isVisible: true,
+    status: 'approved'
+  },
+  {
+    id: 'REV-105',
+    productId: 26,
+    productName: 'طقم MANGO + Chrisbella الملكي (كعب دانتيل + شنطة منقوشة) - أسود',
+    customerName: 'بلقيس المقطري',
+    customerEmail: 'balqis.almaqtari@gmail.com',
+    customerPhone: '775887711',
+    rating: 5,
+    comment: 'طقم الكعب الأسود مع الشنطة راقٍ جداً، التغليف الذهبي ونقش الاسم هدية متكاملة وتعامل متجر الحبيشي قمة في الرقي.',
+    createdAt: '2026-11-28T16:10:00Z',
+    isVisible: true,
+    status: 'approved'
+  },
+  {
+    id: 'REV-106',
+    productId: 26,
+    productName: 'كوتشي أطفال رياضي قماش مرن ونعل آمن مانع للانزلاق - أبيض كلاسيكي',
+    customerName: 'شذى العولقي',
+    customerEmail: 'shatha.alaulaqi@gmail.com',
+    customerPhone: '775998876',
+    rating: 5,
+    comment: 'أخذته لولدي ومريح جداً في المدرسة واللعب ونعله مانع للانزلاق وسعره ممتاز، شكراً لمتجر الحبيشي لماركات الأحذية.',
+    createdAt: '2026-11-29T12:00:00Z',
+    isVisible: true,
+    status: 'approved'
   }
 ];
 
@@ -286,33 +337,33 @@ const DEFAULT_ORDERS = [
   {
     id: 'ORD-17955701',
     customer: {
-      name: 'سارة عبدالله',
-      phone: '0551234567',
-      email: 'sarah@gmail.com',
-      city: 'الرياض',
-      address: 'حي الياسمين، شارع أنس بن مالك، فيلا 14'
+      name: 'هيثم الحبيشي',
+      phone: '775123456',
+      email: 'haitham@gmail.com',
+      city: 'صنعاء',
+      address: 'شارع حدة، جولة الرويشان'
     },
     items: [
       {
         id: 1,
-        name: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
-        price: 249,
+        name: 'جزمة أوكسفورد رجالية رسمية جلد طبيعي إيطالي - أسود ملكي',
+        price: 18500,
         quantity: 1,
-        color: 'بيج كريمي',
-        size: '0-3 أشهر',
+        selectedColor: 'أسود ملكي',
+        selectedSize: '42',
         hasCustomName: true,
-        embroideryName: 'محمد',
+        customBabyName: 'أبو معاذ',
         threadColor: 'ذهبي ملكي'
       }
     ],
-    subtotal: 249,
-    discountAmount: 24.9,
+    subtotal: 18500,
+    discountAmount: 3700,
     shippingFee: 0,
-    total: 224.1,
-    paymentMethod: 'apple_pay',
+    total: 14800,
+    paymentMethod: 'cash_on_delivery',
     status: 'processing',
     createdAt: '2026-11-24T18:30:00Z',
-    notes: 'تغليف هدية فاخر مع كرت مباركة'
+    notes: 'تغليف هدية فاخر مع كرت إهداء'
   }
 ];
 

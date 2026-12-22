@@ -4,10 +4,10 @@ import { ROLE_PRESETS } from '../utils/permissionRules';
 import { sanitizeString, validateEmail, validatePhone } from '../utils/security';
 
 const SAUDI_CITIES = [
-  'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 
-  'الدمام', 'الخبر', 'الظهران', 'الأحساء', 
-  'الطائف', 'القصيم (بريدة/عنيزة)', 'تبوك', 'أبها', 
-  'خميس مشيط', 'جازان', 'نجران', 'حائل', 'الجبيل', 'ينبع', 'مدينة أخرى'
+  'صنعاء', 'عدن', 'تعز', 'إب',
+  'الحديدة', 'حضرموت (المكلا)', 'سيئون', 'ذمار',
+  'مأرب', 'شبوة', 'لحج', 'أبين',
+  'الضالع', 'البيضاء', 'حجة', 'صعدة', 'عمران', 'الرياض', 'جدة', 'مدينة أخرى'
 ];
 
 export default function UserEditModal({
@@ -22,7 +22,7 @@ export default function UserEditModal({
     name: '',
     email: '',
     phone: '',
-    city: 'الرياض',
+    city: 'صنعاء',
     address: '',
     password: '',
     role: 'supervisor'
@@ -36,7 +36,7 @@ export default function UserEditModal({
         name: user.name || '',
         email: user.email || '',
         phone: user.phone || '',
-        city: user.city || 'الرياض',
+        city: user.city || 'صنعاء',
         address: user.address || '',
         password: '',
         role: user.role || 'customer'
@@ -47,7 +47,7 @@ export default function UserEditModal({
         name: '',
         email: '',
         phone: '',
-        city: 'الرياض',
+        city: 'صنعاء',
         address: '',
         password: '',
         role: 'supervisor'
@@ -94,7 +94,7 @@ export default function UserEditModal({
       name: cleanName,
       email: cleanEmail,
       phone: cleanPhone,
-      city: form.city || 'الرياض',
+      city: form.city || 'صنعاء',
       address: cleanAddress,
       role: form.role,
       createdAt: user?.createdAt || new Date().toLocaleDateString('ar-SA')
@@ -121,7 +121,7 @@ export default function UserEditModal({
         {/* Header */}
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#DF7E93]/20 border border-[#DF7E93]/30 text-[#DF7E93] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#B45309]/20 border border-[#B45309]/30 text-[#B45309] flex items-center justify-center shrink-0">
               <User className="w-5 h-5" />
             </div>
             <div>
@@ -162,7 +162,7 @@ export default function UserEditModal({
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="مثال: منى السعيد (مشرفة أطقم الاستقبال)"
+                placeholder="مثال: عادل الحبيشي (مشرف قسم الأحذية)"
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl pr-10 pl-4 py-2.5 text-xs font-bold outline-none focus:border-brand-500"
               />
               <User className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
@@ -225,7 +225,7 @@ export default function UserEditModal({
                   type="text"
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  placeholder="حي الياسمين - الرياض"
+                  placeholder="شارع حدة - صنعاء"
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl pr-10 pl-4 py-2.5 text-xs font-bold outline-none focus:border-brand-500"
                 />
                 <MapPin className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
@@ -276,7 +276,7 @@ export default function UserEditModal({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-2xl bg-[#DF7E93] hover:bg-[#d46b82] text-white font-bold text-xs shadow-md shadow-pink-200/50 flex items-center gap-2 transition-all active:scale-95"
+              className="px-6 py-2.5 rounded-2xl bg-[#B45309] hover:bg-[#92400E] text-white font-bold text-xs shadow-md shadow-amber-200/50 flex items-center gap-2 transition-all active:scale-95"
             >
               <Check className="w-4 h-4" />
               <span>{isEditing ? 'حفظ التعديلات' : 'إضافة المستخدم'}</span>

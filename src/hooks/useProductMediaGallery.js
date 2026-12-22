@@ -12,7 +12,7 @@ export function useProductMediaGallery(mediaItems = [], autoFlipInterval = 3500)
   const initialIndex = Math.max(0, mediaItems.findIndex(m => m.isPrimary));
   const [activeMediaIndex, setActiveMediaIndex] = useState(initialIndex);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
   const [isFullscreenImage, setIsFullscreenImage] = useState(false);
@@ -27,12 +27,29 @@ export function useProductMediaGallery(mediaItems = [], autoFlipInterval = 3500)
     setActiveMediaIndex(primaryIdx);
     setIsFullscreenImage(false);
     setIsPlaying(true);
-    setIsMuted(true);
+    setIsMuted(false);
     setIsZoomed(false);
     setIsManualInteracted(false);
   }, [mediaItems.length]);
 
   const currentMedia = mediaItems[activeMediaIndex] || mediaItems[0] || { type: 'image', url: '' };
+
+  // Start video with sound enabled by default; fall back to muted only if browser blocks unmuted autoplay
+  useEffect(() => {
+    if (currentMedia.type !== 'video' || !videoRef.current) return;
+    const vid = videoRef.current;
+    vid.muted = isMuted;
+    const p = vid.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch((err) => {
+        if (err?.name === 'NotAllowedError' && !vid.muted) {
+          vid.muted = true;
+          setIsMuted(true);
+          vid.play().catch(() => {});
+        }
+      });
+    }
+  }, [currentMedia.type, currentMedia.url]);
 
   // Auto-flip media every interval until user interacts manually
   useEffect(() => {

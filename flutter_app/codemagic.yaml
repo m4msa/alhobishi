@@ -1,0 +1,29 @@
+# Codemagic CI/CD configuration to build Android APK/AAB and iOS IPA (Apple App Store)
+workflows:
+  android-release:
+    name: Al-Hubaishi Store Android Release
+    max_build_duration: 30
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Build Android APK and App Bundle
+        script: |
+          flutter build apk --release
+          flutter build appbundle --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+      - build/app/outputs/bundle/**/*.aab
+
+  ios-appstore:
+    name: Al-Hubaishi Store iOS App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods
+        script: cd ios && pod install
+      - name: Build iOS IPA
+        script: flutter build ipa --release
+    artifacts:
+      - build/ios/ipa/*.ipa

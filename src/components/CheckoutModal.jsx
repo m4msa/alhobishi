@@ -14,6 +14,9 @@ import {
   ShoppingBag
 } from 'lucide-react';
 import {
+  PAYMENT_METHODS,
+  isWalletPaymentMethod,
+  getPaymentMethodLabel,
   calculateOrderSummary,
   validateCheckoutForm,
   normalizeSaudiPhone,
@@ -23,21 +26,27 @@ import {
 } from '../utils/orderCalculations';
 
 const SAUDI_CITIES = [
+  'صنعاء',
+  'عدن',
+  'تعز',
+  'إب',
+  'الحديدة',
+  'حضرموت (المكلا)',
+  'سيئون',
+  'ذمار',
+  'مأرب',
+  'شبوة',
+  'لحج',
+  'أبين',
+  'الضالع',
+  'البيضاء',
+  'حجة',
+  'صعدة',
+  'عمران',
+  'المحويت',
+  'سقطرى',
   'الرياض',
-  'جدة',
-  'الدمام',
-  'مكة المكرمة',
-  'المدينة المنورة',
-  'الخبر',
-  'أبها',
-  'القصيم',
-  'تبوك',
-  'الطائف',
-  'حائل',
-  'جازان',
-  'نجران',
-  'الجبيل',
-  'الأحساء'
+  'جدة'
 ];
 
 export default function CheckoutModal({
@@ -54,9 +63,10 @@ export default function CheckoutModal({
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    city: 'الرياض',
+    city: 'صنعاء',
     address: '',
-    paymentMethod: 'mada'
+    paymentMethod: 'cod',
+    paymentReference: ''
   });
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,6 +76,7 @@ export default function CheckoutModal({
   const nameInputRef = useRef(null);
   const phoneInputRef = useRef(null);
   const addressInputRef = useRef(null);
+  const paymentRefInputRef = useRef(null);
 
   // Sync user profile data and reset modal state when opened
   useEffect(() => {
@@ -78,9 +89,10 @@ export default function CheckoutModal({
       setFormData({
         name: currentUser?.name || '',
         phone: currentUser?.phone ? normalizeSaudiPhone(currentUser.phone) : '',
-        city: currentUser?.city || 'الرياض',
+        city: currentUser?.city || 'صنعاء',
         address: currentUser?.address || '',
-        paymentMethod: 'mada'
+        paymentMethod: 'cod',
+        paymentReference: ''
       });
     }
   }, [isOpen, currentUser]);
@@ -125,7 +137,7 @@ export default function CheckoutModal({
     storeSettings
   });
 
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
+  const storeName = storeSettings?.storeName || 'الحبيشي لماركات الأحذية';
 
   const handleFieldChange = (field, value) => {
     let sanitized = value;
@@ -135,11 +147,14 @@ export default function CheckoutModal({
 
     setFormData((prev) => ({ ...prev, [field]: sanitized }));
 
-    // Clear specific field error when user edits
-    if (formErrors[field]) {
+    // Clear specific field error (and wallet ref error when switching payment methods)
+    if (formErrors[field] || (field === 'paymentMethod' && formErrors.paymentReference)) {
       setFormErrors((prev) => {
         const updated = { ...prev };
         delete updated[field];
+        if (field === 'paymentMethod') {
+          delete updated.paymentReference;
+        }
         return updated;
       });
     }
@@ -160,6 +175,8 @@ export default function CheckoutModal({
         phoneInputRef.current.focus();
       } else if (validation.errors.address && addressInputRef.current) {
         addressInputRef.current.focus();
+      } else if (validation.errors.paymentReference && paymentRefInputRef.current) {
+        paymentRefInputRef.current.focus();
       }
       return;
     }
@@ -195,6 +212,9 @@ export default function CheckoutModal({
           city: formData.city.trim(),
           address: formData.address.trim(),
           paymentMethod: formData.paymentMethod,
+          paymentReference: isWalletPaymentMethod(formData.paymentMethod)
+            ? formData.paymentReference.trim()
+            : '',
           email: currentUser?.email || ''
         },
         items: itemsSnapshot,
@@ -287,7 +307,7 @@ export default function CheckoutModal({
               {/* Empty Cart Warning */}
               {safeCart.length === 0 ? (
                 <div className="text-center py-8 space-y-3">
-                  <div className="w-12 h-12 mx-auto rounded-full bg-pink-50 flex items-center justify-center text-[#DF7E93]">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 flex items-center justify-center text-[#B45309]">
                     <ShoppingBag className="w-6 h-6" />
                   </div>
                   <p className="text-xs font-bold text-slate-700">سلة التسوق فارغة حالياً</p>
@@ -323,19 +343,19 @@ export default function CheckoutModal({
                             <p className="font-bold text-slate-800 truncate">{item.name}</p>
                             <span className="text-[10px] text-slate-500 block truncate">
                               مقاس: {item.selectedSize || 'قياسي'} | لون: {item.selectedColor || 'وردي'}
-                              {item.customBabyName && ` | تطريز: ${item.customBabyName}`}
+                              {item.customBabyName && ` | تخصيص: ${item.customBabyName}`}
                             </span>
                           </div>
                         </div>
                         <span className="font-bold text-brand-600 shrink-0 mr-2">
-                          {(Number(item.price) || 0) * (Math.max(1, parseInt(item.quantity, 10) || 1))} ر.س
+                          {(Number(item.price) || 0) * (Math.max(1, parseInt(item.quantity, 10) || 1))} ر.ي
                         </span>
                       </div>
                     ))}
                   </div>
 
                   {currentUser && (
-                    <div className="bg-pink-50/80 border border-pink-200 rounded-2xl p-2.5 px-3 flex items-center gap-2 text-xs text-slate-800 font-bold">
+                    <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-2.5 px-3 flex items-center gap-2 text-xs text-slate-800 font-bold">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>أهلاً {currentUser.name}! تم تعبئة بيانات التوصيل تلقائياً من حسابك.</span>
                     </div>
@@ -358,7 +378,7 @@ export default function CheckoutModal({
                           ref={nameInputRef}
                           type="text"
                           required
-                          placeholder="مثال: سارة العتيبي"
+                          placeholder="مثال: طارق السقاف"
                           value={formData.name}
                           onChange={(e) => handleFieldChange('name', e.target.value)}
                           className={`w-full bg-slate-50 border rounded-xl p-2.5 text-xs outline-none transition-colors ${
@@ -378,14 +398,14 @@ export default function CheckoutModal({
                       {/* Phone Field */}
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          رقم الجوال السعودي <span className="text-rose-500">*</span>
+                          رقم الجوال / الواتساب <span className="text-rose-500">*</span>
                         </label>
                         <input
                           ref={phoneInputRef}
                           type="tel"
                           required
                           dir="ltr"
-                          placeholder="05XXXXXXXX"
+                          placeholder="77XXXXXXX"
                           value={formData.phone}
                           onChange={(e) => handleFieldChange('phone', e.target.value)}
                           className={`w-full bg-slate-50 border rounded-xl p-2.5 text-xs outline-none transition-colors text-right ${
@@ -407,7 +427,7 @@ export default function CheckoutModal({
                       {/* City Selector */}
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          المدينة <span className="text-rose-500">*</span>
+                          المحافظة / المدينة <span className="text-rose-500">*</span>
                         </label>
                         <select
                           value={formData.city}
@@ -462,157 +482,85 @@ export default function CheckoutModal({
 
                   {/* Payment Options */}
                   <div className="space-y-2.5 pt-1">
-                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-slate-900 tracking-wider flex items-center gap-1.5">
                       <CreditCard className="w-4 h-4 text-brand-500" />
-                      <span>طريقة الدفع</span>
+                      <span>طريقة الدفع (عند الاستلام وجميع المحافظ اليمنية)</span>
                     </h4>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {/* Mada */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'mada'
-                            ? 'border-brand-500 bg-brand-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'mada'}
-                            onChange={() => handleFieldChange('paymentMethod', 'mada')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">مدى (Mada)</span>
-                        </div>
-                        <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">
-                          مدى
-                        </span>
-                      </label>
-
-                      {/* Apple Pay */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'apple-pay'
-                            ? 'border-brand-500 bg-brand-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'apple-pay'}
-                            onChange={() => handleFieldChange('paymentMethod', 'apple-pay')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">Apple Pay</span>
-                        </div>
-                        <span className="text-xs font-black text-slate-800">Pay</span>
-                      </label>
-
-                      {/* Tabby */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'tabby'
-                            ? 'border-pink-500 bg-pink-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'tabby'}
-                            onChange={() => handleFieldChange('paymentMethod', 'tabby')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">تابي</span>
-                        </div>
-                        <span className="text-[10px] font-black text-pink-600 bg-pink-100 px-1 py-0.5 rounded">
-                          4 دفعات
-                        </span>
-                      </label>
-
-                      {/* Tamara */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'tamara'
-                            ? 'border-amber-500 bg-amber-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'tamara'}
-                            onChange={() => handleFieldChange('paymentMethod', 'tamara')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">تمارا</span>
-                        </div>
-                        <span className="text-[10px] font-black text-amber-600 bg-amber-100 px-1 py-0.5 rounded">
-                          4 دفعات
-                        </span>
-                      </label>
-
-                      {/* STC Pay */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'stc-pay'
-                            ? 'border-purple-500 bg-purple-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'stc-pay'}
-                            onChange={() => handleFieldChange('paymentMethod', 'stc-pay')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">STC Pay</span>
-                        </div>
-                        <span className="text-[10px] font-black text-purple-600">stc pay</span>
-                      </label>
-
-                      {/* Visa / Master */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'visa'
-                            ? 'border-brand-500 bg-brand-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'visa'}
-                            onChange={() => handleFieldChange('paymentMethod', 'visa')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">بطاقة بنكية</span>
-                        </div>
-                        <CreditCard className="w-4 h-4 text-slate-400" />
-                      </label>
+                      {PAYMENT_METHODS.map((method) => {
+                        const isSelected = formData.paymentMethod === method.id;
+                        return (
+                          <label
+                            key={method.id}
+                            className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between gap-1.5 transition-all ${
+                              isSelected
+                                ? 'border-brand-500 bg-brand-50/50 shadow-xs'
+                                : 'border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <input
+                                type="radio"
+                                name="paymentMethod"
+                                checked={isSelected}
+                                onChange={() => handleFieldChange('paymentMethod', method.id)}
+                                className="accent-brand-600 shrink-0"
+                              />
+                              <span className="text-[11px] sm:text-xs font-bold text-slate-800 leading-tight">
+                                {method.label}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
                     </div>
+
+                    {/* Conditional Transaction Reference Input for Yemeni Wallets */}
+                    {isWalletPaymentMethod(formData.paymentMethod) && (
+                      <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-1.5 animate-fadeIn">
+                        <label htmlFor="checkout-payment-ref" className="block text-xs font-bold text-slate-900">
+                          الرقم المرجعي ({getPaymentMethodLabel(formData.paymentMethod)}) <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          ref={paymentRefInputRef}
+                          id="checkout-payment-ref"
+                          type="text"
+                          dir="ltr"
+                          maxLength={60}
+                          value={formData.paymentReference}
+                          onChange={(e) => handleFieldChange('paymentReference', e.target.value)}
+                          placeholder="مثال: 845120963"
+                          className={`w-full bg-white border rounded-xl py-2.5 px-3 text-xs font-bold font-mono text-left outline-none transition-colors ${
+                            formErrors.paymentReference
+                              ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30'
+                              : 'border-amber-300 focus:border-brand-600'
+                          }`}
+                        />
+                        <p className="text-[11px] font-bold text-amber-800">
+                          قم بكتابة الرقم المرجعي للعملية
+                        </p>
+                        {formErrors.paymentReference && (
+                          <p className="text-[11px] text-rose-500 font-bold flex items-center gap-1">
+                            <AlertCircle className="w-3 h-3 shrink-0" />
+                            <span>{formErrors.paymentReference}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Pricing Breakdown */}
                   <div className="bg-slate-50 p-3.5 rounded-2xl space-y-1.5 text-xs border border-slate-100">
                     <div className="flex justify-between text-slate-600">
                       <span>قيمة المنتجات ({safeCart.length} أصناف):</span>
-                      <span className="font-bold">{subtotal} ر.س</span>
+                      <span className="font-bold">{subtotal} ر.ي</span>
                     </div>
 
                     {appliedCoupon && (discountAmount > 0 || freeShippingByCoupon) && (
                       <div className="coupon-discount-line flex justify-between text-emerald-600 font-bold">
                         <span>كوبون ({appliedCoupon}{couponBenefitLabel ? ` - ${couponBenefitLabel}` : ''}):</span>
-                        <span>{discountAmount > 0 ? `-${discountAmount} ر.س` : 'شحن مجاني ✓'}</span>
+                        <span>{discountAmount > 0 ? `-${discountAmount} ر.ي` : 'شحن مجاني ✓'}</span>
                       </div>
                     )}
 
@@ -620,18 +568,18 @@ export default function CheckoutModal({
                       <span>رسوم التوصيل:</span>
                       <span className="font-bold">
                         {shippingPendingApproval ? (
-                          <span className="text-amber-700 font-bold">يُحدد بعد موافقة الإدارة</span>
+                          <span className="text-amber-700 font-bold">عند الاستلام</span>
                         ) : shippingCost === 0 ? (
                           <span className="text-emerald-600 font-black">مجاني</span>
                         ) : (
-                          `${shippingCost} ر.س`
+                          `${shippingCost} ر.ي`
                         )}
                       </span>
                     </div>
 
                     <div className="flex justify-between text-sm font-black text-slate-900 pt-1.5 border-t border-slate-200">
                       <span>المبلغ الإجمالي للدفع:</span>
-                      <span className="text-brand-600 text-base">{total} ر.س</span>
+                      <span className="text-brand-600 text-base">{total} ر.ي</span>
                     </div>
                   </div>
 
@@ -639,7 +587,7 @@ export default function CheckoutModal({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="checkout-cta-btn w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-70 text-white font-black py-3.5 rounded-2xl shadow-lg shadow-pink-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
+                    className="checkout-cta-btn w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-70 text-white font-black py-3.5 rounded-2xl shadow-lg shadow-amber-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
                   >
                     {isSubmitting ? (
                       <>
@@ -649,7 +597,7 @@ export default function CheckoutModal({
                     ) : (
                       <>
                         <ShieldCheck className="w-4 h-4" />
-                        <span>تأكيد الطلب الآن ({total} ر.س)</span>
+                        <span>تأكيد الطلب الآن ({total} ر.ي)</span>
                       </>
                     )}
                   </button>
@@ -699,10 +647,18 @@ export default function CheckoutModal({
                 </div>
                 <div className="flex justify-between border-b border-slate-200 pb-2">
                   <span className="text-slate-500">طريقة الدفع:</span>
-                  <span className="font-bold text-slate-800 uppercase">
-                    {completedOrder?.customer.paymentMethod}
+                  <span className="font-bold text-slate-800">
+                    {getPaymentMethodLabel(completedOrder?.customer.paymentMethod)}
                   </span>
                 </div>
+                {completedOrder?.customer.paymentReference && (
+                  <div className="flex justify-between border-b border-slate-200 pb-2">
+                    <span className="text-slate-500">الرقم المرجعي للعملية:</span>
+                    <span className="font-mono font-bold text-amber-800" dir="ltr">
+                      {completedOrder.customer.paymentReference}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between border-b border-slate-200 pb-2">
                   <span className="text-slate-500">العنوان:</span>
                   <span className="font-bold text-slate-800">
@@ -722,11 +678,11 @@ export default function CheckoutModal({
                         <span className="font-bold text-slate-800 block truncate">{it.name}</span>
                         <span className="text-[10px] text-slate-400">
                           مقاس: {it.selectedSize || 'قياسي'} | لون: {it.selectedColor || 'وردي'}
-                          {it.customBabyName && ` | تطريز: ${it.customBabyName}`}
+                          {it.customBabyName && ` | تخصيص: ${it.customBabyName}`}
                         </span>
                       </div>
                       <span className="font-bold text-brand-600 shrink-0 mr-2">
-                        {it.price * it.quantity} ر.س
+                        {it.price * it.quantity} ر.ي
                       </span>
                     </div>
                   ))}
@@ -736,16 +692,16 @@ export default function CheckoutModal({
                   <span>رسوم التوصيل:</span>
                   <span className="font-bold">
                     {completedOrder?.shippingPendingApproval && !completedOrder?.shippingApprovedByAdmin
-                      ? 'يُحدد بعد موافقة الإدارة'
+                      ? 'عند الاستلام'
                       : completedOrder?.shippingCost === 0
                         ? 'مجاني'
-                        : `${completedOrder?.shippingCost ?? 0} ر.س`}
+                        : `${completedOrder?.shippingCost ?? 0} ر.ي`}
                   </span>
                 </div>
 
                 <div className="flex justify-between pt-1 border-t border-slate-200 font-black">
                   <span className="text-slate-900">المبلغ الإجمالي المدفوع:</span>
-                  <span className="text-brand-600 text-sm">{completedOrder?.total} ر.س</span>
+                  <span className="text-brand-600 text-sm">{completedOrder?.total} ر.ي</span>
                 </div>
               </div>
 

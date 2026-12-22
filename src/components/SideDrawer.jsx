@@ -38,14 +38,14 @@ export default function SideDrawer({
                   if (onOpenAccount) onOpenAccount();
                   onClose();
                 }}
-                className="flex items-center gap-2 py-1.5 px-3 rounded-2xl bg-pink-50 hover:bg-pink-100 text-[#DF7E93] border border-pink-200 transition-all active:scale-95 cursor-pointer shadow-2xs group"
+                className="flex items-center gap-2 py-1.5 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-[#B45309] border border-amber-200 transition-all active:scale-95 cursor-pointer shadow-2xs group"
                 title={currentUser ? `الملف الشخصي (${currentUser.name})` : 'تسجيل الدخول / حسابي'}
                 aria-label="الملف الشخصي"
               >
-                <div className="w-6 h-6 rounded-full bg-[#DF7E93] text-white flex items-center justify-center shadow-xs">
+                <div className="w-6 h-6 rounded-full bg-[#B45309] text-white flex items-center justify-center shadow-xs">
                   <User className="w-3.5 h-3.5" />
                 </div>
-                <span className="text-xs font-black text-slate-800 group-hover:text-[#DF7E93] max-w-[110px] truncate">
+                <span className="text-xs font-black text-slate-800 group-hover:text-[#B45309] max-w-[110px] truncate">
                   {currentUser ? currentUser.name.split(' ')[0] : 'حسابي'}
                 </span>
               </button>
@@ -69,10 +69,10 @@ export default function SideDrawer({
                 if (onNavigateHome) onNavigateHome();
                 onClose();
               }}
-              className="w-full flex items-center justify-between px-5 py-3.5 text-slate-900 font-extrabold hover:bg-pink-50/70 transition-colors text-right"
+              className="w-full flex items-center justify-between px-5 py-3.5 text-slate-900 font-extrabold hover:bg-amber-50/70 transition-colors text-right"
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-[#DF7E93] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <div className="w-8 h-8 rounded-full bg-[#B45309] text-white flex items-center justify-center shrink-0 shadow-xs">
                   <Home className="w-4 h-4" />
                 </div>
                 <span className="text-sm font-black">الرئيسية</span>
@@ -86,10 +86,10 @@ export default function SideDrawer({
                 if (onOpenAccount) onOpenAccount();
                 onClose();
               }}
-              className="w-full flex items-center justify-between px-5 py-3.5 bg-pink-50/40 hover:bg-pink-100/60 text-slate-900 font-bold transition-colors text-right"
+              className="w-full flex items-center justify-between px-5 py-3.5 bg-amber-50/40 hover:bg-amber-100/60 text-slate-900 font-bold transition-colors text-right"
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-pink-100 text-[#DF7E93] flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
                   <User className="w-4 h-4" />
                 </div>
                 <div>
@@ -147,7 +147,7 @@ export default function SideDrawer({
                   }}
                   className={`w-full flex items-center justify-between px-5 py-3 transition-colors text-right ${
                     activeCategory === cat.id
-                      ? 'text-[#DF7E93] font-bold bg-pink-50/50'
+                      ? 'text-[#B45309] font-bold bg-amber-50/50'
                       : 'text-slate-800 font-medium hover:bg-slate-50'
                   }`}
                 >
@@ -180,13 +180,13 @@ export default function SideDrawer({
                   onOpenCart();
                   onClose();
                 }}
-                className="w-full flex items-center justify-between px-5 py-3 text-slate-700 hover:text-[#DF7E93] transition-colors text-right font-medium"
+                className="w-full flex items-center justify-between px-5 py-3 text-slate-700 hover:text-[#B45309] transition-colors text-right font-medium"
               >
                 <span className="flex items-center gap-2.5">
-                  <ShoppingBag className="w-4 h-4 text-[#DF7E93]" />
+                  <ShoppingBag className="w-4 h-4 text-[#B45309]" />
                   <span>سلة المشتريات</span>
                 </span>
-                <span className="text-xs bg-pink-100 text-pink-700 font-bold px-2 py-0.5 rounded-full">
+                <span className="text-xs bg-amber-100 text-amber-700 font-bold px-2 py-0.5 rounded-full">
                   {cartCount}
                 </span>
               </button>
@@ -218,14 +218,14 @@ export default function SideDrawer({
           <div className="sidebar-footer-area p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 space-y-2">
             <div className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 text-emerald-600" />
-              <a href="https://wa.me/967775302137" dir="ltr" className="hover:text-slate-800 font-bold">
-                +967 775 302 137
+              <a href="https://wa.me/967777711082" dir="ltr" className="hover:text-slate-800 font-bold">
+                +967 777 711 082
               </a>
             </div>
             <div className="flex items-center gap-2">
               <Mail className="w-3.5 h-3.5 text-slate-400" />
-              <a href="mailto:msaawadi2016@gmail.com" className="hover:text-slate-800 truncate font-semibold">
-                msaawadi2016@gmail.com
+              <a href="mailto:abomohmdabrahim7727@gmail.com" className="hover:text-slate-800 truncate font-semibold">
+                abomohmdabrahim7727@gmail.com
               </a>
             </div>
           </div>
